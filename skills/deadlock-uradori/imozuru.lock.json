@@ -1,0 +1,49 @@
+{
+  "repository": "https://github.com/MaryCache/imozuru",
+  "commit": "e9088064ea1ad4bd714d65791c9619a1a856e14b",
+  "tag": "v3.1.0",
+  "files": {
+    "LICENSE": {
+      "source": "skills/imozuru/LICENSE",
+      "mode": "100644",
+      "bytes": 1066,
+      "sha256": "6cb8cc064f163d233449e415d0faa33758d315c05dc724354a0c149eeb167342"
+    },
+    "_core.py": {
+      "source": "skills/imozuru/scripts/_core.py",
+      "mode": "100644",
+      "bytes": 88372,
+      "sha256": "d8d4ff49caee47b5f5b5963429b99918a319bdb7a90ae3eb3edeef5d097153cd"
+    },
+    "corpus.py": {
+      "source": "skills/imozuru/scripts/corpus.py",
+      "mode": "100755",
+      "bytes": 25014,
+      "sha256": "d3fb452cf085c4a88be4ae2a6881c962484af74194c366265c0287bb77af7bf0"
+    },
+    "fetch.py": {
+      "source": "skills/imozuru/scripts/fetch.py",
+      "mode": "100755",
+      "bytes": 148390,
+      "sha256": "8a3c8ce30fef10b410075f4562edeb0a713099aff8dc4ecc603c25008c1f0714"
+    },
+    "frontier.py": {
+      "source": "skills/imozuru/scripts/frontier.py",
+      "mode": "100755",
+      "bytes": 128066,
+      "sha256": "10edb26aba773407be0d3f12cf6e138fc2468746837e86fc510eb95f327819ad"
+    },
+    "ingest.py": {
+      "source": "skills/imozuru/scripts/ingest.py",
+      "mode": "100755",
+      "bytes": 17768,
+      "sha256": "f0d40aed178f58438a3046e6de6c4bbb95b171dee4678e165fa67e231ee8873c"
+    },
+    "jobs.py": {
+      "source": "skills/imozuru/scripts/jobs.py",
+      "mode": "100755",
+      "bytes": 23046,
+      "sha256": "a86f539402dd065cbda155e5a7a696a3e781e27991101959a169f112fc2651ad"
+    }
+  }
+}
