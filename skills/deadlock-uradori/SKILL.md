@@ -46,6 +46,7 @@ Consult [search-routes.md](references/search-routes.md) when choosing a route or
 ### 2. Follow the leads
 
 Inspect the decisive passage or moment in the original. Pursue a new term, author, build, clip, correction or contradiction.
+Use the source's headings, timestamps or replies to find another use or a failure the first passage misses. When accounts disagree, trace the exact disputed condition through dated changes. Follow a fresh lead elsewhere if the source stops adding evidence.
 Use players' own terms across languages for earlier or different tests. Count a source and its translations once.
 
 - **Mechanics.** Compare intended changes, data values and recorded behavior for the same event. For delayed effects, distinguish eligibility at application from eligibility at impact. Check dated reports for later retests.
