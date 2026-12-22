@@ -26,7 +26,7 @@
 
 ## Run it offline
 
-From the repository root, use Python 3.11 or later.
+From the repository root, use Python 3.12 or later.
 
 ```sh
 python -B -m unittest discover -s tests -p test_research.py -v

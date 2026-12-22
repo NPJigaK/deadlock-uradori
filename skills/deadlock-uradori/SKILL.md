@@ -71,7 +71,7 @@ Keep routine answers short. Include valuable open leads.
 
 ## Tools
 
-The host searches and interprets evidence. In Gear 2, use the bundled Python 3.11+ tools when available to track branches, check passages and record predictions.
+The host searches and interprets evidence. In Gear 2, use the bundled Python 3.12+ tools when available to track branches, check passages and record predictions.
 Otherwise track leads and verify sources in the host.
 
 ## Boundaries
