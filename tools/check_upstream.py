@@ -134,8 +134,8 @@ def check_bundle(root: Path) -> list[str]:
 
 
 def main() -> int:
-    if sys.version_info < (3, 11):
-        print("Bundle verification requires Python 3.11 or later.", file=sys.stderr)
+    if sys.version_info < (3, 12):
+        print("Bundle verification requires Python 3.12 or later.", file=sys.stderr)
         return 1
     try:
         errors = check_bundle(ROOT)

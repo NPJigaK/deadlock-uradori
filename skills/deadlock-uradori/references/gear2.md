@@ -15,7 +15,7 @@ Keep an evidence record per consequential claim.
 Include the question, version or date, state and timing, source and underlying origin, exact lines or media interval, what was observed and what would change the decision.
 Keep competing accounts side by side.
 
-**Without Python 3.11+**, keep this record in the host. Follow the same search and verification steps, skipping file setup, commands and tool-specific thresholds.
+**Without Python 3.12+**, keep this record in the host. Follow the same search and verification steps, skipping file setup, commands and tool-specific thresholds.
 Disclose any material checks you could not perform.
 
 ## Start
