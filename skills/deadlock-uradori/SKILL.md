@@ -55,6 +55,7 @@ Use players' own terms across languages for earlier or different tests. Count a 
 ### 3. Decide whether to continue
 
 Once an answer emerges, pursue leads that could change the player's choice. Try reserving a fifth of the budget, adjusting for stakes and uncertainty. Respect user limits.
+Before stopping, name the open question most likely to change the player's next move. If the answer rests on an old bug or conflicting versions, check for later fixes or reversals within budget. Return to promising player leads. Preserve a useful alternative and what makes it fail when it changes the decision.
 Stop when a fresh approach adds no material evidence and consequential exceptions are checked, or when time, access or budget runs out.
 Distinguish incomplete searches from convergence. Request player tests only after exhausting feasible checks.
 
