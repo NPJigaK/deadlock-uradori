@@ -9,7 +9,7 @@
 *Uradori* (裏取り) can mean getting behind an opponent or checking a story against its sources.
 
 > [!TIP]
-> Since Uradori sometimes fetches and analyzes statistics, we recommend **an AI agent that runs on your computer**.
+> Since Uradori fetches match data and uses it to calculate statistics such as win rates, we recommend **an AI agent that runs on your computer**.
 > For more accurate answers, we also recommend **a long-context reasoning model**.
 
 ## Try it in an AI chat
