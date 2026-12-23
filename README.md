@@ -53,11 +53,74 @@ Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
-## Use the skill
+## Installation
 
-1. Use an Agent Skills host with public web search. Copy the entire [deadlock-uradori folder](skills/deadlock-uradori) into the host's local skills directory, or point the host at [SKILL.md](skills/deadlock-uradori/SKILL.md). Keep the folder contents together.
-2. Ask the host to use `deadlock-uradori` in your preferred language. Mention the patch, mode or hero if it affects your decision. By default the skill investigates the currently playable game.
-3. For open research, ask for a counterexample, an overlooked interaction or an original testable strategy. The host can pursue new questions and inspect footage when its tools allow. Missing access and unverified ideas should remain visible in the answer.
+Choose one method for an Agent Skills host with public web search.
+
+### Skills CLI
+
+Run this command in your terminal with the [Skills CLI](https://github.com/vercel-labs/skills).
+
+```bash
+npx skills add NPJigaK/deadlock-uradori
+```
+
+To install for your user account across projects, choose your agent below instead.
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+```bash
+npx skills add NPJigaK/deadlock-uradori -a claude-code -g
+```
+
+</details>
+
+<details>
+<summary><strong>Codex</strong></summary>
+
+```bash
+npx skills add NPJigaK/deadlock-uradori -a codex -g
+```
+
+Alternatively, paste this into Codex to use its built-in skill installer.
+
+```text
+$skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
+```
+
+</details>
+
+<details>
+<summary><strong>Gemini CLI</strong></summary>
+
+```bash
+npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
+```
+
+</details>
+
+### Manual installation
+
+[Download the latest ZIP](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip), extract it, and copy the entire `deadlock-uradori` folder containing `SKILL.md` into your agent’s skills directory.
+
+Examples of personal skills directories for agents that support Agent Skills and public web search:
+
+| Agent | Skills directory |
+| --- | --- |
+| Claude Code | `~/.claude/skills/` |
+| Codex | `~/.agents/skills/` |
+| Gemini CLI | `~/.gemini/skills/` |
+
+For other agents, follow their official installation instructions. If your agent accepts a file path, point it to [SKILL.md](skills/deadlock-uradori/SKILL.md) and keep the folder intact.
+
+> [!NOTE]
+> The commands above install from `main`, which may include unreleased changes. The ZIP contains the latest official release.
+
+## Usage
+
+1. Ask the host to use `deadlock-uradori` in your preferred language. Mention the patch, mode or hero if it affects your decision. By default the skill investigates the currently playable game.
+2. For open research, ask for a counterexample, an overlooked interaction or an original testable strategy. The host can pursue new questions and inspect footage when its tools allow. Missing access and unverified ideas should remain visible in the answer.
 
 The host can research public sources and track evidence without Python. **The optional evidence tools require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
 
