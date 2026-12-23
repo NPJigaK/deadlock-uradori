@@ -8,6 +8,10 @@
 
 *Uradori* (裏取り) can mean getting behind an opponent or checking a story against its sources.
 
+> [!TIP]
+> Since Uradori sometimes fetches and analyzes statistics, we recommend **an AI agent that runs on your computer**.
+> For more accurate answers, we also recommend **a long-context reasoning model**.
+
 ## Try it in an AI chat
 
 ### Beginner
@@ -44,9 +48,6 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 [ChatGPT][try-chatgpt-3] · [Claude][try-claude-3] · [Grok][try-grok-3]
 
 You can also paste any of these prompts into your favorite AI agent.
-
-> [!TIP]
-> **For best results, use an AI agent running on your computer.**
 
 ## Use the skill
 
