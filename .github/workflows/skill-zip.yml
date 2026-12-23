@@ -1,0 +1,44 @@
+name: Attach skill ZIP
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to package
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skill-zip-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+
+      - name: Package the tagged skill
+        run: |
+          set -euo pipefail
+          asset="$RUNNER_TEMP/deadlock-uradori.zip"
+          git archive --format=zip --mtime="$(git log -1 --format=%cI)" \
+            --output="$asset" HEAD:skills deadlock-uradori
+          unzip -tq "$asset"
+          unzip -p "$asset" deadlock-uradori/SKILL.md > "$RUNNER_TEMP/SKILL.md"
+          test -s "$RUNNER_TEMP/SKILL.md"
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/deadlock-uradori.zip" --repo "$GITHUB_REPOSITORY"
