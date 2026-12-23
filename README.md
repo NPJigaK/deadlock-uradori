@@ -53,18 +53,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 2. Ask the host to use `deadlock-uradori` in your preferred language. Mention the patch, mode or hero if it affects your decision. By default the skill investigates the currently playable game.
 3. For open research, ask for a counterexample, an overlooked interaction or an original testable strategy. The host can pursue new questions and inspect footage when its tools allow. Missing access and unverified ideas should remain visible in the answer.
 
-The host can research public sources and track evidence without Python. **The optional evidence tools and development tests require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
-
-## Development tests
-
-Run these commands from the repository root.
-
-```sh
-python -B tools/check_upstream.py
-python -B -m unittest discover -s tests -v
-```
-
-The tests check the distributed files and how the tools handle evidence. Live research depends on the host, available sources and patch.
+The host can research public sources and track evidence without Python. **The optional evidence tools require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
 
 ## Help investigate a missed lead
 
