@@ -74,12 +74,6 @@ npx skills add NPJigaK/deadlock-uradori -a claude-code -g
 #### Codex
 
 ```bash
-npx skills add NPJigaK/deadlock-uradori -a codex -g
-```
-
-または、Codex のチャットに以下を貼り付けて標準のスキルインストーラーを使います。
-
-```text
 $skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
 ```
 
