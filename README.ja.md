@@ -93,7 +93,7 @@ npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 | Codex | `~/.agents/skills/` |
 | Gemini CLI | `~/.gemini/skills/` |
 
-ほかのエージェントでは、公式の導入手順に従ってください。ファイルを直接指定できる場合は、フォルダ構成を保ったまま [SKILL.md](skills/deadlock-uradori/SKILL.md) を指定します。
+ほかの Agent Skills 対応 AI エージェントでも導入可能です。それぞれの公式の導入手順に従ってください。
 
 ## 使い方
 
