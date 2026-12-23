@@ -10,19 +10,39 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_PATH = Path("skills/deadlock-uradori")
-UPSTREAM_PATH = Path("scripts")
+SCRIPTS = Path("scripts")
+UPSTREAM_DIR = "imozuru"
 UPSTREAM_FILES = frozenset({
     "LICENSE", "_core.py", "corpus.py", "fetch.py", "frontier.py", "ingest.py", "jobs.py",
 })
 MODULES = {Path(name).stem for name in UPSTREAM_FILES if name.endswith(".py")}
+URADORI_FILES = frozenset()
 INLINE_LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
 
+def check_uradori(directory: Path) -> list[str]:
+    if directory.is_symlink() or directory.is_junction() or not directory.is_dir():
+        return ["Expected a regular directory at scripts"]
+    actual = {entry.name for entry in directory.iterdir()}
+    if UPSTREAM_DIR not in actual:
+        return ["Missing imozuru directory: scripts/imozuru"]
+    actual.remove(UPSTREAM_DIR)
+    errors = [f"Missing Uradori file: {name}" for name in sorted(URADORI_FILES - actual)]
+    errors.extend(f"Unexpected Uradori entry: {name}" for name in sorted(actual - URADORI_FILES))
+    for name in sorted(URADORI_FILES & actual):
+        path = directory / name
+        if path.is_symlink() or not path.is_file():
+            errors.append(f"Expected a regular Uradori file: {name}")
+        else:
+            errors.extend(check_imports(path))
+    return errors
+
+
 def check_upstream(skill: Path) -> list[str]:
     errors = []
-    upstream = skill / UPSTREAM_PATH
+    upstream = skill / SCRIPTS / UPSTREAM_DIR
     manifest = json.loads((skill / "imozuru.lock.json").read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         return ["Expected an object in imozuru.lock.json"]
@@ -36,14 +56,13 @@ def check_upstream(skill: Path) -> list[str]:
     if not isinstance(lock, dict) or set(lock) != UPSTREAM_FILES:
         return ["Unexpected upstream file set in imozuru.lock.json"]
 
-    if not upstream.is_dir() or upstream.is_symlink():
-        return ["Expected an upstream directory at scripts"]
+    if upstream.is_symlink() or upstream.is_junction() or not upstream.is_dir():
+        return ["Expected an upstream directory at scripts/imozuru"]
     actual = {file.name for file in upstream.iterdir()}
     for name in sorted(UPSTREAM_FILES - actual):
         errors.append(f"Missing upstream file: {name}")
     for name in sorted(actual - UPSTREAM_FILES):
         errors.append(f"Unexpected upstream entry: {name}")
-
     for name in sorted(UPSTREAM_FILES & actual):
         path = upstream / name
         if not path.is_file() or path.is_symlink():
@@ -129,8 +148,10 @@ def check_markdown_links(root: Path, skill: Path) -> list[str]:
 
 def check_bundle(root: Path) -> list[str]:
     skill = root / SKILL_PATH
-    return (check_upstream(skill) + check_licenses(root, skill)
-            + check_markdown_links(root, skill))
+    errors = check_uradori(skill / SCRIPTS)
+    if errors:
+        return errors
+    return check_upstream(skill) + check_licenses(root, skill) + check_markdown_links(root, skill)
 
 
 def main() -> int:
@@ -145,7 +166,7 @@ def main() -> int:
         for error in errors:
             print(error, file=sys.stderr)
         return 1
-    print("Upstream bundle verified.")
+    print("Uradori bundle and upstream files verified.")
     return 0
 
 

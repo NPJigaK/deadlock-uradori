@@ -11,7 +11,8 @@ class GuideTests(unittest.TestCase):
     def test_documented_script_paths(self):
         # Markdown link checks skip code blocks. Check the exact spelling here
         # even on systems with case-insensitive paths.
-        scripts = {p.relative_to(SKILL).as_posix() for p in (SKILL / "scripts").glob("*.py")}
+        scripts = {p.relative_to(SKILL).as_posix() for p in (SKILL / "scripts").rglob("*.py")
+                   if p.is_file()}
         guides = [SKILL / "SKILL.md", *(SKILL / "references").glob("*.md")]
         used = set()
         for guide in guides:
@@ -23,12 +24,12 @@ class GuideTests(unittest.TestCase):
                     script = next((arg for arg in args if arg.endswith(".py")), None)
                     self.assertIn(script, scripts)
                     used.add(script)
-        self.assertIn("scripts/frontier.py", used)
+        self.assertIn("scripts/imozuru/frontier.py", used)
 
     def test_deep_search_stays_within_the_bundle(self):
         guide = (SKILL / "references" / "gear2.md").read_text(encoding="utf-8")
         starts = [shlex.split(line) for line in guide.splitlines()
-                  if "scripts/frontier.py init " in line]
+                  if "scripts/imozuru/frontier.py init " in line]
         self.assertTrue(starts)
         for args in starts:
             self.assertIn("--gear", args)

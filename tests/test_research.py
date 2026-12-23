@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 # The bundled scripts are standalone modules that import their siblings.
 sys.dont_write_bytecode = True
-scripts = Path(__file__).resolve().parents[1] / "skills" / "deadlock-uradori" / "scripts"
+scripts = Path(__file__).resolve().parents[1] / "skills" / "deadlock-uradori" / "scripts" / "imozuru"
 sys.path.insert(0, str(scripts))
 import frontier
 import ingest

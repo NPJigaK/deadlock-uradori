@@ -46,8 +46,8 @@ Keep the question neutral so a second search can discover its own answer.
 ```
 
 ```bash
-python -B -X utf8 scripts/frontier.py init TOPIC --gear 2 --question "Can the same wall be used twice?" --issues-json ISSUES_FILE --roots-json ROOTS_FILE --no-auto-gear3 --json
-python -B -X utf8 scripts/frontier.py next TOPIC --limit 2 --json
+python -B -X utf8 scripts/imozuru/frontier.py init TOPIC --gear 2 --question "Can the same wall be used twice?" --issues-json ISSUES_FILE --roots-json ROOTS_FILE --no-auto-gear3 --json
+python -B -X utf8 scripts/imozuru/frontier.py next TOPIC --limit 2 --json
 ```
 
 Keep `--no-auto-gear3` enabled.
@@ -61,7 +61,7 @@ State what observation could favor a rival.
 A prior snapshot protects against credit for an already saved source.
 
 ```bash
-python -B -X utf8 scripts/frontier.py seal-prediction TOPIC --issue I1 --id P1 --claim "PREDICTION" --json
+python -B -X utf8 scripts/imozuru/frontier.py seal-prediction TOPIC --issue I1 --id P1 --claim "PREDICTION" --json
 ```
 
 ## One round
@@ -69,7 +69,7 @@ python -B -X utf8 scripts/frontier.py seal-prediction TOPIC --issue I1 --id P1 -
 Use the node from the plan and fresh job and attempt IDs. Lease the branch just before work.
 
 ```bash
-python -B -X utf8 scripts/frontier.py lease TOPIC --node R2 --job check1 --attempt a1 --worker local --json
+python -B -X utf8 scripts/imozuru/frontier.py lease TOPIC --node R2 --job check1 --attempt a1 --worker local --json
 ```
 
 ### Preserve the source
@@ -87,7 +87,7 @@ An omitted origin defaults to the fetched URL.
 Use the publication date or `unknown`.
 
 ```bash
-python -B -X utf8 scripts/fetch.py TOPIC/sources UNIQUE_NAME PUBLIC_URL --origin ORIGIN --published DATE --no-fallback
+python -B -X utf8 scripts/imozuru/fetch.py TOPIC/sources UNIQUE_NAME PUBLIC_URL --origin ORIGIN --published DATE --no-fallback
 ```
 
 Alternatively, for an authorized, already saved public document, use the local importer.
@@ -95,8 +95,8 @@ Keep the input outside TOPIC.
 Use `--short-ok` only after checking a short text is substantive and complete.
 
 ```bash
-python -B -X utf8 scripts/ingest.py TOPIC/sources --file LOCAL_FILE --name UNIQUE_NAME --url PUBLIC_URL --origin ORIGIN --published DATE
-python -B -X utf8 scripts/corpus.py rebuild TOPIC --json
+python -B -X utf8 scripts/imozuru/ingest.py TOPIC/sources --file LOCAL_FILE --name UNIQUE_NAME --url PUBLIC_URL --origin ORIGIN --published DATE
+python -B -X utf8 scripts/imozuru/corpus.py rebuild TOPIC --json
 ```
 
 Rebuild after either method.
@@ -127,7 +127,7 @@ To test a sealed prediction, attach its `prediction_id` to the relevant claim.
 Record blocked or empty results using the appropriate outcome from `record --help`. Use the same node, job and attempt as the lease.
 
 ```bash
-python -B -X utf8 scripts/frontier.py record TOPIC --node R2 --job check1 --attempt a1 --outcome grounded --input OBSERVATION_FILE --json
+python -B -X utf8 scripts/imozuru/frontier.py record TOPIC --node R2 --job check1 --attempt a1 --outcome grounded --input OBSERVATION_FILE --json
 ```
 
 Inspect `earned` and `rejected` even on exit code zero.
@@ -164,7 +164,7 @@ The I2 branch remains a candidate. Its selection depends on rank, availability a
 Register unresolved, named leads when they first appear. A clip found in a roundup may be the only way to test a timing claim.
 
 ```bash
-python -B -X utf8 scripts/frontier.py entity TOPIC --add --name "Clip X" --source attempt-01.md --line 3 --json
+python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --add --name "Clip X" --source attempt-01.md --line 3 --json
 ```
 
 Verify only the proposition you actually checked.
@@ -174,8 +174,8 @@ If it cannot be represented by stored evidence, keep the gap visible.
 Use the following commands only when supported.
 
 ```bash
-python -B -X utf8 scripts/frontier.py entity TOPIC --verify --name "Clip X" --url EVIDENCE_URL --json
-python -B -X utf8 scripts/frontier.py issue TOPIC --id I1 --status satisfied --json
+python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --verify --name "Clip X" --url EVIDENCE_URL --json
+python -B -X utf8 scripts/imozuru/frontier.py issue TOPIC --id I1 --status satisfied --json
 ```
 
 ## Saturation probe
@@ -186,7 +186,7 @@ Keep empty searches and failures in the working record.
 Never pad the sample.
 
 ```bash
-python -B -X utf8 scripts/frontier.py probe TOPIC --input PROBE_FILE --json
+python -B -X utf8 scripts/imozuru/frontier.py probe TOPIC --input PROBE_FILE --json
 ```
 
 Inspect `stop_candidate` and `block_reasons`.

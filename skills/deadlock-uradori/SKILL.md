@@ -5,7 +5,7 @@ description: |
   Use for mechanics, counters, builds, movement, matches, patch changes and strategy.
   Examples include “Does this still work?” and “What did other players miss?”
   Excludes software and database deadlocks.
-license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts use MIT (scripts/LICENSE).
+license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts use MIT (scripts/imozuru/LICENSE).
 ---
 
 # deadlock-uradori

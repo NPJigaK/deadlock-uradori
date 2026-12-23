@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +22,8 @@ class BundleTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.skill = self.root / SKILL_PATH
-        self.upstream = self.skill / "scripts"
+        self.scripts = self.skill / "scripts"
+        self.upstream = self.scripts / "imozuru"
         shutil.copytree(ROOT / SKILL_PATH, self.skill)
         self.checker = self.root / CHECK_PATH
         self.checker.parent.mkdir(parents=True)
@@ -45,10 +48,34 @@ class BundleTests(unittest.TestCase):
         result = self.run_python(ROOT / CHECK_PATH)
         self.assert_success(result)
 
+    @unittest.skipUnless(shutil.which("git"), "ZIP packaging requires Git")
+    def test_release_archive_preserves_upstream_bytes_with_autocrlf(self):
+        # The release command archives the skills subtree, excluding root attributes.
+        shutil.copy2(ROOT / "skills/.gitattributes", self.root / "skills")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-c", "core.autocrlf=true", "-c", "core.safecrlf=false", *args],
+                cwd=self.root, env=env, timeout=20, stderr=subprocess.PIPE,
+            )
+
+        git("init", "-q", "--template=")
+        git("add", "-f", "--", "skills")
+        tree = git("write-tree").decode().strip()
+        git("archive", "--format=zip", "--output=skill.zip", tree + ":skills", self.skill.name)
+        with zipfile.ZipFile(self.root / "skill.zip") as archive:
+            manifest = json.loads(archive.read("deadlock-uradori/imozuru.lock.json"))
+            for name, entry in manifest["files"].items():
+                path = "deadlock-uradori/scripts/imozuru/" + name
+                self.assertEqual(archive.getinfo(path).file_size, entry["bytes"], name)
+                with archive.open(path) as stream:
+                    self.assertEqual(hashlib.file_digest(stream, "sha256").hexdigest(), entry["sha256"], name)
+
     def test_standalone_skill_cli(self):
         standalone = self.root / "standalone"
         shutil.move(self.skill, standalone)
-        scripts = standalone / "scripts"
+        scripts = standalone / "scripts" / "imozuru"
         for name in ("ingest", "frontier", "jobs", "corpus"):
             with self.subTest(cli=name):
                 self.assert_success(self.run_python(scripts / f"{name}.py", "--help"))
@@ -130,7 +157,7 @@ class BundleTests(unittest.TestCase):
         (self.skill / "LICENSE").write_bytes(b"Example license\n")
         document = self.skill / "test-links.md"
         document.write_text(
-            "[local](scripts/fetch.py)\n"
+            "[local](scripts/imozuru/fetch.py)\n"
             "[remote](https://example.invalid/missing)\n"
             "`[example](missing.md)`\n"
             "```markdown\n[example](missing.md)\n```\n",
