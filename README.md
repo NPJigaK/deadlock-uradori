@@ -41,7 +41,9 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ### Advanced example (local environment recommended)
 
 ```text
-How much does a team's win rate change depending on how many Rifts they give up uncontested? Could it just be that the teams giving them up are already behind?
+How much does a team's win rate change depending on how many Rifts they give up uncontested?
+Can you check the stats for matches at Phantom rank and above?
+Should a team that's behind always fight for the Rift?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip

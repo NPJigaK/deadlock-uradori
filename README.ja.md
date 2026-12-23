@@ -41,7 +41,9 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ### 上級者向け例（ローカル環境推奨）
 
 ```text
-裂け目をフリーでGiveした回数によって、チームの勝率ってどれくらい変わるの？ そもそも負けてるチームがGiveしてるだけってことはない？
+裂け目をフリーでGiveした回数によって、チームの勝率ってどれくらい変わるの？
+ファントム以上のマッチの統計を調べてほしい。
+負けてるチームは絶対に裂け目ファイトすべき？
 
 このスキルを使ってね。
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
