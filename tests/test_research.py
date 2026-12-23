@@ -20,6 +20,78 @@ import frontier
 import ingest
 
 
+class RescueTargetTest(unittest.TestCase):
+    def test_repeat_on_one_ally_leaves_two_target_question_open(self):
+        with (
+            TemporaryDirectory() as directory,
+            patch("socket.socket", side_effect=AssertionError("Network access")),
+            patch("socket.getaddrinfo", side_effect=AssertionError("DNS lookup")),
+            patch("subprocess.Popen", side_effect=AssertionError("External command")),
+        ):
+            root = Path(directory)
+            topic = root / "case"
+            sources = topic / "sources"
+            sources.mkdir(parents=True)
+            frontier.init_frontier(
+                topic, "Can one cast rescue two allies?", gear=2, no_auto_gear3=True,
+                issues=[
+                    {"id": "I1", "question": "Can two casts rescue the same ally twice?"},
+                    {"id": "I2", "question": "Can one cast rescue two different allies?"},
+                ],
+                roots=[
+                    {"node_id": "R1", "issue_id": "I1", "route": "repeat",
+                     "lang": "en", "target_aspect": "Test repeated casts"},
+                    {"node_id": "R2", "issue_id": "I2", "route": "group",
+                     "lang": "en", "target_aspect": "Test two distinct targets"},
+                ],
+            )
+
+            # A host's visual note alone gives the tool no grounded origin.
+            before = frontier.set_issue_status(topic, "I1", status="satisfied")
+            self.assertFalse(before["ok"])
+            self.assertEqual(before["reason"], "no_grounded_origin")
+
+            # Import a separate fictional first-hand account of the two casts.
+            attempt = {"job_id": "repeat", "attempt_id": "a1"}
+            lease = frontier.acquire_lease(topic, "R1", **attempt)
+            self.assertTrue(lease["ok"], lease)
+            quote = "The first cast rescued ally A. The second cast rescued ally A again."
+            document = root / "repeat.md"
+            document.write_text(quote + "\n", encoding="utf-8")
+            url = "https://rescue.example/repeat"
+            with redirect_stdout(StringIO()) as log:
+                code = ingest.main([
+                    str(sources), "--file", str(document), "--name", "repeat",
+                    "--short-ok", "--url", url, "--origin", url,
+                ])
+            self.assertEqual(code, 0, log.getvalue())
+            result = frontier.record_observation(topic, "R1", {"grounded": [{
+                "url": url, "issue_id": "I1",
+                "quote": {"file": "repeat.md", "line": 1, "text": quote},
+            }]}, **attempt)
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["earned"]["grounded"], 1)
+            self.assertTrue(frontier.set_issue_status(topic, "I1", status="satisfied")["ok"])
+
+            missing = frontier.set_issue_status(topic, "I2", status="satisfied")
+            self.assertFalse(missing["ok"])
+            self.assertEqual(missing["reason"], "no_grounded_origin")
+            state = frontier.load_frontier(topic)
+            remaining = frontier.rank_nodes(state, state["updated_at"])
+            self.assertEqual([row["issue_id"] for row in remaining], ["I2"])
+
+            plan = frontier.select_next(topic)
+            self.assertFalse(plan["budget_exhausted"])
+            self.assertEqual([row["node_id"] for row in plan["nodes"]], ["R2"])
+
+            # Exhaust the budget in memory only. R2 still ranks but cannot be selected.
+            state["budget"]["max_workers"] = frontier.budget_status(state)["used"]
+            exhausted = frontier.plan_next(state, now=state["updated_at"])
+            self.assertTrue(exhausted["budget_exhausted"])
+            self.assertEqual(exhausted["nodes"], [])
+            self.assertEqual(frontier.rank_nodes(state, state["updated_at"]), remaining)
+
+
 class WallJumpResearchTest(unittest.TestCase):
     """Follow one synthetic inquiry from local documents to a stopping decision."""
 

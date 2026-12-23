@@ -142,6 +142,23 @@ Prefer a source capture containing both passages when possible.
 If a separate reply gets `quote_file_mismatch`, read it directly and distinguish manual verification from tool acceptance.
 A later correction can change the answer even if it earns no new source credit.
 
+### Keep the target of a test explicit
+
+Check who acted, which targets were affected and how many casts occurred before assigning evidence.
+The tool cannot detect a passage filed under the wrong issue ID.
+If both questions below matter, give each its own issue and branch.
+
+Suppose a clip shows two casts rescuing the same ally.
+
+| Issue | Question | How to use the clip |
+|---|---|---|
+| I1 | Can two casts rescue the same ally twice? | Record the interval and visible sequence under I1. |
+| I2 | Can one cast rescue two different allies? | Keep I2 open. Look for both targets in the same cast. |
+
+With the tools, mark I1 `satisfied` only after verifying the claim and earning grounded credit for I1.
+If you have only a visual observation, keep the timestamped note and leave the tool status open.
+The I2 branch remains a candidate. Its selection depends on rank, availability and remaining budget.
+
 ## Check named leads
 
 Register unresolved, named leads when they first appear. A clip found in a roundup may be the only way to test a timing claim.
