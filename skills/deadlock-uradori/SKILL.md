@@ -48,6 +48,7 @@ Consult [search-routes.md](references/search-routes.md) when choosing a route or
 Inspect the decisive passage or moment in the original. Pursue a new term, author, build, clip, correction or contradiction.
 Use the source's headings, timestamps or replies to find another use or a failure the first passage misses. When accounts disagree, trace the exact disputed condition through dated changes. Follow a fresh lead elsewhere if the source stops adding evidence.
 Use players' own terms across languages for earlier or different tests. Count a source and its translations once.
+For Deadlock API item WPA or purchase statistics, [fetch once or reuse a record](references/item-stats.md) with `scripts/item_stats.py`. Pass supplied figures unchanged to `--check`, including suspect units. Use the returned rows and scope. Inspect source code only for troubleshooting.
 
 - **Mechanics.** Compare intended changes, data values and recorded behavior for the same event. For delayed effects, distinguish eligibility at application from eligibility at impact. Check dated reports for later retests.
 - **Footage.** With host video tools, inspect frames before and after the action for unspoken techniques. Cite the interval, view and visible state. Label hidden inputs as inferred. Captions alone cannot demonstrate a maneuver.

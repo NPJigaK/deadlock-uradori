@@ -16,7 +16,7 @@ UPSTREAM_FILES = frozenset({
     "LICENSE", "_core.py", "corpus.py", "fetch.py", "frontier.py", "ingest.py", "jobs.py",
 })
 MODULES = {Path(name).stem for name in UPSTREAM_FILES if name.endswith(".py")}
-URADORI_FILES = frozenset({"matches.py"})
+URADORI_FILES = frozenset({"deadlock_api.py", "item_stats.py", "matches.py"})
 INLINE_LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -36,7 +36,7 @@ def check_uradori(directory: Path) -> list[str]:
         if path.is_symlink() or not path.is_file():
             errors.append(f"Expected a regular Uradori file: {name}")
         else:
-            errors.extend(check_imports(path))
+            errors.extend(check_imports(path, local=True))
     return errors
 
 
@@ -88,7 +88,7 @@ def check_upstream(skill: Path) -> list[str]:
     return errors
 
 
-def check_imports(path: Path) -> list[str]:
+def check_imports(path: Path, *, local=False) -> list[str]:
     imports = set()
     for node in ast.walk(ast.parse(path.read_bytes())):
         if isinstance(node, ast.Import):
@@ -96,6 +96,8 @@ def check_imports(path: Path) -> list[str]:
         elif isinstance(node, ast.ImportFrom):
             imports.add((node.module or "").split(".")[0])
     unbundled = imports - sys.stdlib_module_names - MODULES
+    if local:
+        unbundled.discard("deadlock_api")
     return [f"Unbundled import in {path.name}: {name}" for name in sorted(unbundled)]
 
 

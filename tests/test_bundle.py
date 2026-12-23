@@ -66,6 +66,9 @@ class BundleTests(unittest.TestCase):
         git("archive", "--format=zip", "--output=skill.zip", tree + ":skills", self.skill.name)
         with zipfile.ZipFile(self.root / "skill.zip") as archive:
             self.assertIn("deadlock-uradori/scripts/matches.py", archive.namelist())
+            self.assertIn("deadlock-uradori/scripts/item_stats.py", archive.namelist())
+            self.assertIn("deadlock-uradori/scripts/deadlock_api.py", archive.namelist())
+            self.assertIn("deadlock-uradori/references/item-stats.md", archive.namelist())
             manifest = json.loads(archive.read("deadlock-uradori/imozuru.lock.json"))
             for name, entry in manifest["files"].items():
                 path = "deadlock-uradori/scripts/imozuru/" + name
@@ -82,6 +85,7 @@ class BundleTests(unittest.TestCase):
                 self.assert_success(self.run_python(scripts / f"{name}.py", "--help"))
 
         matches = standalone / "scripts" / "matches.py"
+        self.assert_success(self.run_python(standalone / "scripts" / "item_stats.py", "--help"))
         self.assert_success(self.run_python(matches, "--help"))
         # The cache must stay outside the entire skill, including its root.
         result = self.run_python(matches, standalone, "123")
@@ -180,7 +184,7 @@ class BundleTests(unittest.TestCase):
 
     def test_import_closure(self):
         source = self.upstream / "corpus.py"
-        changed = source.read_bytes() + b"\nimport missing_dependency\n"
+        changed = source.read_bytes() + b"\nimport missing_dependency\nimport deadlock_api\n"
         source.write_bytes(changed)
         lock_path = self.skill / "imozuru.lock.json"
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -189,6 +193,7 @@ class BundleTests(unittest.TestCase):
         result = self.run_python(self.checker)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Unbundled import in corpus.py: missing_dependency", result.stderr)
+        self.assertIn("Unbundled import in corpus.py: deadlock_api", result.stderr)
 
     def test_markdown_relative_links(self):
         (self.root / "LICENSE").write_bytes(b"Example license\n")

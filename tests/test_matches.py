@@ -34,15 +34,15 @@ class TransportTests(unittest.TestCase):
         for name in ("fetch", "_core"):
             with self.subTest(name=name), patch.dict(sys.modules, {name: object()}):
                 with self.assertRaisesRegex(ImportError, f"Conflicting {name} module"):
-                    runpy.run_path(matches.__file__)
+                    runpy.run_path(matches.api.__file__)
 
     def test_bundled_transport_rejects_private_resolution_before_connecting(self):
         with (
             patch.dict("os.environ", IMOZURU_ALLOW_PRIVATE="", IMOZURU_ALLOW_FAKE_IP=""),
-            patch.object(matches.fetch, "resolve", return_value=["127.0.0.1"]) as resolve,
+            patch.object(matches.api.fetch, "resolve", return_value=["127.0.0.1"]) as resolve,
             patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS")),
             patch("socket.create_connection", side_effect=AssertionError("unexpected connection")),
-            self.assertRaisesRegex(matches.Failure, "destination_unavailable"),
+            self.assertRaisesRegex(matches.api.Failure, "destination_unavailable"),
         ):
             matches.request([123])
         resolve.assert_called_once_with("api.deadlock-api.com")
@@ -54,7 +54,7 @@ class MatchTests(unittest.TestCase):
         self.enterContext(patch("socket.socket", side_effect=AssertionError("unexpected connection")))
         self.enterContext(patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS")))
         self.enterContext(patch.dict("os.environ", IMOZURU_ALLOW_PRIVATE="", IMOZURU_ALLOW_FAKE_IP=""))
-        conn = self.enterContext(patch.object(matches.fetch, "_PinnedHTTPSConnection"))
+        conn = self.enterContext(patch.object(matches.api.fetch, "_PinnedHTTPSConnection"))
         self.connection = conn.return_value
         self.response = self.connection.getresponse.return_value.__enter__.return_value
         self.response.status = 200
@@ -205,7 +205,7 @@ class MatchTests(unittest.TestCase):
         self.connection.request.assert_not_called()
 
     def test_connection_errors_do_not_mask_the_cause(self):
-        with patch.object(matches.fetch, "_PinnedHTTPSConnection", side_effect=OSError):
+        with patch.object(matches.api.fetch, "_PinnedHTTPSConnection", side_effect=OSError):
             result = matches.collect(self.folder, [1], True)
             self.assertEqual(result["errors"][0]["reason"], "network_error")
         self.connection.close.side_effect = OSError
@@ -268,7 +268,7 @@ class MatchTests(unittest.TestCase):
             result = matches.collect(self.folder, [1], True)
             self.assertEqual(result["errors"][0]["reason"], reason)
         self.response.read.side_effect = None
-        with patch.object(matches._core, "atomic_write_bytes", side_effect=OSError):
+        with patch.object(matches.api, "atomic_write_bytes", side_effect=OSError):
             result = matches.collect(self.folder, [1], True)
             self.assertEqual(result["errors"][0]["reason"], "cache_write_failed")
             self.assertEqual(result["matches"], [])
