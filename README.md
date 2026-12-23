@@ -14,6 +14,8 @@
 
 ## Try it in an AI chat
 
+Try any example below using its links, or copy the prompt into **your favorite AI agent**.
+
 ### Beginner
 
 ```text
@@ -46,8 +48,6 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ```
 
 [ChatGPT][try-chatgpt-3] · [Claude][try-claude-3] · [Grok][try-grok-3]
-
-You can also paste any of these prompts into your favorite AI agent.
 
 ## Use the skill
 

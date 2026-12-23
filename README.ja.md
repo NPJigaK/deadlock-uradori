@@ -14,6 +14,8 @@
 
 ## AIチャットで試す
 
+下の質問例は、リンクから直接試すほか、コピーして**お好きなAIエージェント**でも使えます。
+
 ### 初心者向け
 
 ```text
@@ -46,8 +48,6 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ```
 
 [ChatGPT][try-chatgpt-3] · [Claude][try-claude-3] · [Grok][try-grok-3]
-
-上の質問文をコピーして、お好きなAIエージェントでも試せます。
 
 ## 使い方
 
