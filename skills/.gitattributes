@@ -1,0 +1,4 @@
+# Release archives use HEAD:skills as their root. Keep these rules inside that tree.
+deadlock-uradori/** text=auto eol=lf
+# Preserve the exact upstream blobs. Uradori scripts use LF.
+deadlock-uradori/scripts/imozuru/* -text

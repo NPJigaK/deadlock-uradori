@@ -5,7 +5,7 @@ description: |
   Use for mechanics, counters, builds, movement, matches, patch changes and strategy.
   Examples include “Does this still work?” and “What did other players miss?”
   Excludes software and database deadlocks.
-license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts use MIT (scripts/LICENSE).
+license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts use MIT (scripts/imozuru/LICENSE).
 ---
 
 # deadlock-uradori
@@ -73,6 +73,7 @@ Keep routine answers short. Include valuable open leads.
 
 The host searches and interprets evidence. In Gear 2, use the bundled Python 3.12+ tools when available to track branches, check passages and record predictions.
 Otherwise track leads and verify sources in the host.
+For results, modes or average ranks of known public match IDs, see [match metadata](references/matches.md).
 
 ## Boundaries
 
