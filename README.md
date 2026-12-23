@@ -19,7 +19,10 @@ Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
-[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok]
+[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok] · Or paste the prompt above into your favorite AI agent.
+
+> [!TIP]
+> **For best results, use an AI agent running on your computer.** Uradori is designed for agents that can search the public web and read the entire skill folder locally. With Python, the agent can also use the bundled tools to check quotes against the original sources.
 
 ## Use the skill
 

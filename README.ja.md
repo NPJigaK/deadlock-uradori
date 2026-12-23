@@ -18,7 +18,10 @@
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
-[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok]
+[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok] · または、上の質問文をお好きなAIエージェントに貼り付けてください。
+
+> [!TIP]
+> **より精度の高い回答を得るには、ローカルで動くAIエージェントがおすすめです。** Uradori は、手元のスキル一式を参照しながら公開Webを調べる環境を想定しています。Python も使えると、同梱ツールで引用を原文と照合できます。
 
 ## 使い方
 
