@@ -10,16 +10,43 @@
 
 ## Try it in an AI chat
 
+### Beginner
+
 ```text
 Which heroes should I learn to climb solo in Deadlock this season?
-How has the high-rank meta changed since last season?
-Give me your top three picks and explain why.
+Based on what changed since last season, give me three beginner-friendly picks and explain why.
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
-[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok] · Or paste the prompt above into your favorite AI agent.
+[ChatGPT][try-chatgpt-1] · [Claude][try-claude-1] · [Grok][try-grok-1]
+
+### Intermediate
+
+```text
+I win my lane in Deadlock but fall behind on souls by midgame.
+Find examples from recent high-rank matches that show when to join a teamfight and when to keep pushing.
+
+Please use this skill.
+https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
+```
+
+[ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
+
+### Expert
+
+```text
+How can I steal Rejuvenator in Deadlock when the enemy is about to finish Mid Boss?
+Find an overlooked ability and item combo for the current patch. Walk me through the entry, steal and escape, including what could shut it down.
+
+Please use this skill.
+https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
+```
+
+[ChatGPT][try-chatgpt-3] · [Claude][try-claude-3] · [Grok][try-grok-3]
+
+You can also paste any of these prompts into your favorite AI agent.
 
 > [!TIP]
 > **For best results, use an AI agent running on your computer.**
@@ -59,6 +86,12 @@ Copyright © 2026 NPJigaK. Original Uradori material is available under the [Pol
 
 The six unchanged [imozuru modules](skills/deadlock-uradori/scripts) by MaryCache retain their [MIT license](skills/deadlock-uradori/scripts/LICENSE). [Upstream details](skills/deadlock-uradori/UPSTREAM.md) identify the exact source revision and files. This independent project is unaffiliated with Valve.
 
-[try-chatgpt]: https://chatgpt.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
-[try-claude]: https://claude.ai/new?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok]: https://grok.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-1]: https://chatgpt.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-1]: https://claude.ai/new?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-1]: https://grok.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-2]: https://chatgpt.com/?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-2]: https://claude.ai/new?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-2]: https://grok.com/?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-3]: https://chatgpt.com/?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-3]: https://claude.ai/new?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-3]: https://grok.com/?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
