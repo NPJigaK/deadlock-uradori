@@ -59,28 +59,10 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 ### Skills CLI
 
-ターミナルで [Skills CLI](https://github.com/vercel-labs/skills) のコマンドを実行します。
+ターミナルで次のコマンドを実行し、[Skills CLI](https://github.com/vercel-labs/skills) の案内に従ってください。
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori
-```
-
-#### Claude Code
-
-```bash
-npx skills add NPJigaK/deadlock-uradori -a claude-code -g
-```
-
-#### Codex
-
-```bash
-$skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
-```
-
-#### Gemini CLI
-
-```bash
-npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 ```
 
 ### 手動インストール

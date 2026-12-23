@@ -59,28 +59,10 @@ Choose one method for an Agent Skills host with public web search.
 
 ### Skills CLI
 
-Run this command in your terminal with the [Skills CLI](https://github.com/vercel-labs/skills).
+Run the following command in your terminal and follow the [Skills CLI](https://github.com/vercel-labs/skills) prompts.
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori
-```
-
-#### Claude Code
-
-```bash
-npx skills add NPJigaK/deadlock-uradori -a claude-code -g
-```
-
-#### Codex
-
-```bash
-$skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
-```
-
-#### Gemini CLI
-
-```bash
-npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 ```
 
 ### Manual installation
