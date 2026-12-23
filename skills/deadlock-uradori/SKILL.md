@@ -50,7 +50,7 @@ Use the source's headings, timestamps or replies to find another use or a failur
 Use players' own terms across languages for earlier or different tests. Count a source and its translations once.
 For Deadlock API item WPA or purchase statistics, [fetch once or reuse a record](references/item-stats.md) with `scripts/item_stats.py`. Pass supplied figures unchanged to `--check`, including suspect units. Use the returned rows and scope. Inspect source code only for troubleshooting.
 
-- **Mechanics.** Compare intended changes, data values and recorded behavior for the same event. For delayed effects, distinguish eligibility at application from eligibility at impact. Check dated reports for later retests.
+- **Mechanics.** For each claimed effect, look for the specific interaction using the ability and item names. If only general rules or a different effect are documented, label the inference where you make it. Compare intended changes, data values and recorded behavior for the same event. For delayed effects, distinguish eligibility at application from eligibility at impact. Check dated reports for later retests.
 - **Footage.** With host video tools, inspect frames before and after the action for unspoken techniques. Cite the interval, view and visible state. Label hidden inputs as inferred. Captions alone cannot demonstrate a maneuver.
 - **New ideas.** Propose a mechanism, a rival explanation and a test with different expected outcomes. Seek prior demonstrations and objections. Run feasible comparisons or calculations on public data. Record inputs, units and assumptions. Ideas formed after seeing results are explanations. Finding no precedent does not establish priority.
 
