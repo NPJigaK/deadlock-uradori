@@ -16,7 +16,7 @@
 
 下の質問例をコピーして、**お好きなAIエージェント**で試せます。初心者向けと中級者向けは、リンクからも直接試せます。
 
-### 初心者向け
+### 初心者向け例
 
 ```text
 ラッシュにボコボコにされるんだけど対策をいくつか教えて。
@@ -27,7 +27,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-1] · [Claude][try-claude-1] · [Grok][try-grok-1]
 
-### 中級者向け
+### 中級者向け例
 
 ```text
 ヴィンディクタにウルトを打たれて毎回スタンを喰らったんだけど何が起きた？
@@ -38,7 +38,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
 
-### 玄人向け（ローカル環境推奨）
+### 上級者向け例（ローカル環境推奨）
 
 ```text
 裂け目をフリーでGiveした回数によって、チームの勝率ってどれくらい変わるの？ そもそも負けてるチームがGiveしてるだけってことはない？

@@ -16,7 +16,7 @@
 
 Copy any prompt below into **your favorite AI agent**. You can also try the beginner and intermediate examples directly from the links.
 
-### Beginner
+### Beginner example
 
 ```text
 I keep getting wrecked by Lash. What are a few ways to counter him?
@@ -27,7 +27,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-1] · [Claude][try-claude-1] · [Grok][try-grok-1]
 
-### Intermediate
+### Intermediate example
 
 ```text
 Every time Vindicta hit me with her ult, I got stunned. What was going on?
@@ -38,7 +38,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
 
-### Expert (local environment recommended)
+### Advanced example (local environment recommended)
 
 ```text
 How much does a team's win rate change depending on how many Rifts they give up uncontested? Could it just be that the teams giving them up are already behind?
