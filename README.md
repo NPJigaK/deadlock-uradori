@@ -87,8 +87,6 @@ npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 
 [Download the latest ZIP](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip), extract it, and copy the entire `deadlock-uradori` folder containing `SKILL.md` into your agent’s skills directory.
 
-Examples of personal skills directories for agents that support Agent Skills and public web search:
-
 | Agent | Skills directory |
 | --- | --- |
 | Claude Code | `~/.claude/skills/` |

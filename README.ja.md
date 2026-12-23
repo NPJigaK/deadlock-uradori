@@ -87,8 +87,6 @@ npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 
 [最新版のZIPをダウンロード](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip)して展開し、直下に `SKILL.md` がある `deadlock-uradori` フォルダを丸ごとお使いのエージェントのスキル配置先にコピーします。
 
-公開Webを検索できる Agent Skills 対応エージェントのうち、代表的な3製品の個人用配置先を示します。
-
 | AIエージェント | スキル配置先 |
 | --- | --- |
 | Claude Code | `~/.claude/skills/` |
