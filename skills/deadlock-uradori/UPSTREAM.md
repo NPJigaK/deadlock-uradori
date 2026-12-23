@@ -4,7 +4,7 @@ Deadlock Uradori draws on [MaryCache/imozuru](https://github.com/MaryCache/imozu
 
 ## Scope and attribution
 
-The six Python files in [scripts/imozuru/](scripts/imozuru/) are unmodified from [imozuru v3.1.0](https://github.com/MaryCache/imozuru/tree/e9088064ea1ad4bd714d65791c9619a1a856e14b/skills/imozuru/scripts). The [upstream MIT license](scripts/imozuru/LICENSE) applies to those files. The [project license](LICENSE) applies to the original Uradori material.
+The six Python files in [scripts/imozuru/](scripts/imozuru/) are unmodified from [imozuru v3.1.0](https://github.com/MaryCache/imozuru/tree/e9088064ea1ad4bd714d65791c9619a1a856e14b/skills/imozuru/scripts). The [upstream MIT license](scripts/imozuru/LICENSE) applies to those files. The [match reader](scripts/matches.py) is original Uradori code under the [project license](LICENSE).
 
 | File | Role |
 |---|---|
@@ -35,7 +35,7 @@ For upstream changes outside this file set, compare `gear1.md` and `output-forma
 ## Reviewing an update
 
 1. Compare upstream revisions and check behavior, dependencies, license terms, tests and changes in the [search guidance](https://github.com/MaryCache/imozuru/blob/e9088064ea1ad4bd714d65791c9619a1a856e14b/skills/imozuru/references/search-routes.md). Document any instruction changes separately.
-2. Update only the six files listed above and `scripts/imozuru/LICENSE` from the reviewed Git objects. Preserve their bytes and leave Uradori commands intact. Record the new revision and regenerate the manifest from those objects.
+2. Update only the six files listed above and `scripts/imozuru/LICENSE` from the reviewed Git objects. Preserve their bytes and leave Uradori commands intact. Record the new revision and regenerate the manifest from those objects. Check the match reader's use of `fetch._PinnedHTTPSConnection`, `_core.topic_lock` and `_core.atomic_write_bytes` against the new revision.
 3. From the repository root, run `python -B tools/check_upstream.py` and `python -B -m unittest discover -s tests -v`. Compare behavior on held-out player questions before adopting an update. The checker verifies consistency with the local manifest. Independently compare it to the upstream checkout to establish provenance.
 
 The installed skill needs neither another skill installation nor an upstream checkout. It does not update itself.

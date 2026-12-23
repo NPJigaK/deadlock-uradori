@@ -65,6 +65,7 @@ class BundleTests(unittest.TestCase):
         tree = git("write-tree").decode().strip()
         git("archive", "--format=zip", "--output=skill.zip", tree + ":skills", self.skill.name)
         with zipfile.ZipFile(self.root / "skill.zip") as archive:
+            self.assertIn("deadlock-uradori/scripts/matches.py", archive.namelist())
             manifest = json.loads(archive.read("deadlock-uradori/imozuru.lock.json"))
             for name, entry in manifest["files"].items():
                 path = "deadlock-uradori/scripts/imozuru/" + name
@@ -79,6 +80,20 @@ class BundleTests(unittest.TestCase):
         for name in ("ingest", "frontier", "jobs", "corpus"):
             with self.subTest(cli=name):
                 self.assert_success(self.run_python(scripts / f"{name}.py", "--help"))
+
+        matches = standalone / "scripts" / "matches.py"
+        self.assert_success(self.run_python(matches, "--help"))
+        # The cache must stay outside the entire skill, including its root.
+        result = self.run_python(matches, standalone, "123")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("outside the skill", result.stderr)
+        match_topic = self.root / "match-topic"
+        match_topic.mkdir()
+        result = self.run_python(matches, match_topic, "123")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary["requests"], 0)
+        self.assertEqual(summary["failed"], 1)
 
         # fetch uses its own argument parser. Invalid usage exits before any network access.
         result = self.run_python(scripts / "fetch.py")
@@ -139,6 +154,29 @@ class BundleTests(unittest.TestCase):
                 result = self.run_python(self.checker)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
+
+    def test_uradori_directory_is_checked_separately(self):
+        project = self.scripts
+        source = project / "matches.py"
+        source.unlink()
+        (project / "fetch.py").touch()
+        (project / "nested").mkdir()
+        result = self.run_python(self.checker)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing Uradori file: matches.py", result.stderr)
+        self.assertIn("Unexpected Uradori entry: fetch.py", result.stderr)
+        self.assertIn("Unexpected Uradori entry: nested", result.stderr)
+        (project / "imozuru").rename(self.root / "outside")
+        result = self.run_python(self.checker)
+        self.assertIn("Missing imozuru directory", result.stderr)
+
+    def test_uradori_import_closure(self):
+        reader = self.scripts / "matches.py"
+        with reader.open("a", encoding="utf-8") as stream:
+            stream.write("\nimport missing_dependency\n")
+        result = self.run_python(self.checker)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unbundled import in matches.py: missing_dependency", result.stderr)
 
     def test_import_closure(self):
         source = self.upstream / "corpus.py"

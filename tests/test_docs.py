@@ -25,6 +25,7 @@ class GuideTests(unittest.TestCase):
                     self.assertIn(script, scripts)
                     used.add(script)
         self.assertIn("scripts/imozuru/frontier.py", used)
+        self.assertIn("scripts/matches.py", used)
 
     def test_deep_search_stays_within_the_bundle(self):
         guide = (SKILL / "references" / "gear2.md").read_text(encoding="utf-8")

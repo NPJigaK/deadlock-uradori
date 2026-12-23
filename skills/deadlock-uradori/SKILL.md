@@ -73,6 +73,7 @@ Keep routine answers short. Include valuable open leads.
 
 The host searches and interprets evidence. In Gear 2, use the bundled Python 3.12+ tools when available to track branches, check passages and record predictions.
 Otherwise track leads and verify sources in the host.
+For results, modes or average ranks of known public match IDs, see [match metadata](references/matches.md).
 
 ## Boundaries
 

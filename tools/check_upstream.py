@@ -16,7 +16,7 @@ UPSTREAM_FILES = frozenset({
     "LICENSE", "_core.py", "corpus.py", "fetch.py", "frontier.py", "ingest.py", "jobs.py",
 })
 MODULES = {Path(name).stem for name in UPSTREAM_FILES if name.endswith(".py")}
-URADORI_FILES = frozenset()
+URADORI_FILES = frozenset({"matches.py"})
 INLINE_LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
