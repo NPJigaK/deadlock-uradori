@@ -57,8 +57,6 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 The host can research public sources and track evidence without Python. **The optional evidence tools require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
 
-When upgrading from v0.1.0, replace the installed skill folder as a unit. If you run the bundled imozuru commands directly, change paths like `scripts/frontier.py` to `scripts/imozuru/frontier.py`.
-
 ## Help investigate a missed lead
 
 [Open an issue](https://github.com/NPJigaK/deadlock-uradori/issues) with a question, the patch or time period, what was missed and a public link or synthetic reproduction. Reports of failed searches, better native-language terms, inaccessible evidence and incorrect assumptions are especially useful. Exclude private account details, game histories, credentials, raw sessions and private media.

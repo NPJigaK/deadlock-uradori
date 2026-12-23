@@ -1,6 +1,7 @@
 """Offline contract tests for the installed match reader. All matches are fictional."""
 
 import argparse
+import io
 from email.message import Message
 import json
 from pathlib import Path
@@ -78,6 +79,7 @@ class MatchTests(unittest.TestCase):
         report = matches.collect(self.folder, [1, 2, 1, 3, 4], True)
         self.assertEqual(report["unique"], 4)
         self.assertEqual(report["rank_known"], 1)
+        self.assertEqual((report["rank_unknown"], report["rank_invalid"]), (3, 0))
         self.assertEqual([m["average_badge"] for m in report["matches"]], [None, 0, None, 83])
         self.assertEqual(self.connection.request.call_args.args, ("GET", matches.PATH + "1,2,3,4"))
         replay = matches.collect(self.folder, [4, 1], True)
@@ -109,23 +111,107 @@ class MatchTests(unittest.TestCase):
             row(3, duration_s=False), row(4, winning_team="unknown"), row(5),
         )
         first = matches.collect(self.folder, [1, 2, 3, 4, 5], True)
-        self.assertEqual(first["scored_wins"], 1)
+        self.assertEqual(first["matches_with_scored_winner"], 1)
         self.assertEqual(first["errors"], [
             {"match_id": key, "reason": "invalid_header"} for key in (3, 4)
         ])
         self.response.read.return_value = body(row(3), row(4))
         resumed = matches.collect(self.folder, [1, 2, 3, 4, 5], True)
         self.assertEqual(resumed["cached"], 3)
-        self.assertEqual(resumed["scored_wins"], 3)
+        self.assertEqual(resumed["matches_with_scored_winner"], 3)
         self.assertEqual(self.connection.request.call_args.args[1], matches.PATH + "3,4")
 
-    def test_unknown_badges_excluded_without_discarding_winners(self):
+    def test_invalid_badges_excluded_without_discarding_winners(self):
         badges = [-1, 99, 110, 117, True, "92", 11, 116]
         self.response.read.return_value = body(*(row(i, average_badge=b) for i, b in enumerate(badges, 1)))
         report = matches.collect(self.folder, list(range(1, 9)), True)
         self.assertEqual(report["rank_known"], 2)
-        self.assertEqual(report["scored_wins"], 8)
+        self.assertEqual((report["rank_unknown"], report["rank_invalid"]), (0, 6))
+        self.assertEqual(report["matches_with_scored_winner"], 8)
+        self.assertEqual([m["rank_status"] for m in report["matches"]], ["invalid"]*6 + ["known"]*2)
         self.assertEqual([m["average_badge"] for m in report["matches"]], [None]*6 + [11, 116])
+
+    def test_scored_matches_are_not_side_wins(self):
+        self.response.read.return_value = body(
+            row(1, winning_team="Team1"), row(2), row(3, not_scored=True),
+            row(4, duration_s=0), row(5, winning_team=None), row(6, match_outcome="Draw"),
+        )
+        result = matches.collect(self.folder, [1, 2, 1, 3, 4, 5, 6], True)
+        self.assertEqual(result["failed"], 0)
+        self.assertEqual(result["matches_with_scored_winner"], 2)
+        eligible = [m for m in result["matches"] if m["has_scored_winner"]]
+        self.assertEqual([m["winning_team"] for m in eligible], ["Team1", "Team0"])
+        self.assertNotIn("scored_wins", result)
+        self.assertNotIn("scored_win", eligible[0])
+
+    def test_dates_require_time_and_preserve_valid_rows(self):
+        dates = ["20260101", "2026-01-01", "2026-02-30 00:00:00", "2026-01-01T00:00:00.123Z",
+                 "2026-01-01 09:00:00+09:00"]
+        self.response.read.return_value = body(*(row(i, start_time=d) for i, d in enumerate(dates, 1)))
+        result = matches.collect(self.folder, [1, 2, 3, 4, 5], True)
+        self.assertEqual([r["start_time"] for r in result["matches"]], dates[3:])
+        self.assertEqual([e["match_id"] for e in result["errors"]], [1, 2, 3])
+
+    def test_nonstandard_numbers_reject_entire_batch_before_saving(self):
+        for number in (float("nan"), float("inf"), float("-inf")):
+            self.response.read.return_value = body(row(1), row(2, extra=number))
+            result = matches.collect(self.folder, [1, 2], True)
+            self.assertEqual([e["reason"] for e in result["errors"]], ["invalid_response"]*2)
+        self.assertFalse(list(self.folder.iterdir()))
+
+    def cli(self, topic, *args):
+        with (patch.object(sys, "argv", ["matches", str(topic), *args]),
+              patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+              patch.object(sys, "stderr", new_callable=io.StringIO)):
+            try:
+                code = matches.main()
+            except SystemExit as error:
+                self.assertEqual(out.getvalue(), "")
+                return error.code, None
+            return code, json.loads(out.getvalue())
+
+    def test_summary_and_details_agree_on_partial_results(self):
+        ids = ["1", "1", "2", "3"]
+        self.assertEqual(self.cli(self.folder, *ids, "--fetch")[0], 1)
+        code, summary = self.cli(self.folder, *ids)
+        self.assertEqual(code, 1)
+        code, details = self.cli(self.folder, *ids, "--details")
+        self.assertEqual(code, 1)
+        self.assertEqual(summary.pop("error_counts"), {"offline_miss": 2})
+        self.assertEqual([e["match_id"] for e in details.pop("errors")], [2, 3])
+        self.assertEqual(details.pop("matches")[0]["winning_team"], "Team0")
+        self.assertEqual(summary, details)
+        self.assertEqual(self.cli(self.folder, "1")[0], 0)
+        self.connection.request.assert_called_once()
+
+    def test_absent_cache_and_inaccessible_paths_are_distinct(self):
+        topic = self.folder / "new"
+        self.assertEqual(self.cli(topic, "1")[0], 1)
+        self.assertFalse(topic.exists())
+        topic.touch()
+        cache = self.folder / "match-info-v1"
+        cache.touch()
+        for options in ([], ["--fetch"]):
+            for path in (topic, self.folder):
+                self.assertEqual(self.cli(path, "1", *options)[0], 2)
+        cache.unlink()
+        cache.mkdir()
+        with patch.object(matches.os, "scandir", side_effect=PermissionError):
+            for options in ([], ["--fetch"]):
+                self.assertEqual(self.cli(self.folder, "1", *options)[0], 2)
+        (cache / "unreadable.snapshot").touch()
+        with patch.object(Path, "open", side_effect=PermissionError):
+            self.assertEqual(self.cli(self.folder, "1")[0], 2)
+        self.connection.request.assert_not_called()
+
+    def test_connection_errors_do_not_mask_the_cause(self):
+        with patch.object(matches.fetch, "_PinnedHTTPSConnection", side_effect=OSError):
+            result = matches.collect(self.folder, [1], True)
+            self.assertEqual(result["errors"][0]["reason"], "network_error")
+        self.connection.close.side_effect = OSError
+        self.response.status = 429
+        result = matches.collect(self.folder, [1], True)
+        self.assertEqual(result["errors"][0]["reason"], "http_429")
 
     def test_response_limits(self):
         self.response.length = 5

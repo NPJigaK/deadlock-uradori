@@ -57,8 +57,6 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 Python がなくても、エージェントが公開情報を調べ、根拠を記録できます。**原文照合などの補助ツールには Python 3.12 以上が必要です。** 標準ライブラリで動作しますが、字幕やPDFの抽出には追加ツールが必要な場合があります。必要な imozuru のモジュールは同梱しています。別途の imozuru 導入、ゲームのアカウント、非公開リプレイは不要です。
 
-v0.1.0 から更新する場合はスキルフォルダごと入れ替えてください。同梱の imozuru を直接実行する場合は、例えば `scripts/frontier.py` を `scripts/imozuru/frontier.py` に変更してください。
-
 ## 見落としの報告を歓迎します
 
 [Issue](https://github.com/NPJigaK/deadlock-uradori/issues) に質問、対象時期やパッチ、見落とした点、公開情報のリンクや架空の再現例をお寄せください。失敗した検索、現地語の通称、たどり着けなかった資料、誤った前提も重要な手がかりです。個人のアカウント情報、試合履歴、認証情報、調査ログの全文、非公開の映像は含めないでください。

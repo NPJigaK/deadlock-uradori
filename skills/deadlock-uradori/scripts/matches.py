@@ -2,6 +2,8 @@
 """Read public match headers into a private, resumable research topic."""
 
 import argparse
+from collections import Counter
+from contextlib import suppress
 import hashlib
 import http.client
 import json
@@ -37,8 +39,9 @@ class Failure(Exception):
 
 def request(ids):
     # Reuse the pinned upstream dialer. No URL input, redirects, proxies or credentials.
-    conn = fetch._PinnedHTTPSConnection(HOST, timeout=12)
+    conn = None
     try:
+        conn = fetch._PinnedHTTPSConnection(HOST, timeout=12)
         conn.request("GET", PATH + ",".join(map(str, ids)), headers={
             "Accept": "application/json",
             "User-Agent": "Deadlock-Uradori/1.0 (+https://github.com/NPJigaK/deadlock-uradori)",
@@ -59,7 +62,9 @@ def request(ids):
     except (OSError, http.client.HTTPException):
         raise Failure("network_error")
     finally:
-        conn.close()
+        if conn is not None:
+            with suppress(OSError):
+                conn.close()
 
 
 def valid_id(value):
@@ -79,11 +84,16 @@ def unique_fields(pairs):
     return fields
 
 
+def reject_constant(value):
+    raise ValueError("non-standard JSON number")
+
+
 def header_fields(row):
     if (type(row.get("duration_s")) is not int or row["duration_s"] < 0
             or (row.get("not_scored") is not None and type(row["not_scored"]) is not bool)
             or not all(isinstance(row.get(k), str) and row[k].strip()
                        for k in ("start_time", "game_mode", "match_mode", "match_outcome"))
+            or not re.match(r"^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d", row["start_time"])
             or row.get("winning_team") not in (None, "Team0", "Team1", "Spectator")):
         raise ValueError("invalid match header")
     datetime.fromisoformat(row["start_time"])
@@ -92,16 +102,23 @@ def header_fields(row):
         "duration_s", "not_scored", "winning_team", "average_badge",
     )}
     badge = fields["average_badge"]
-    if type(badge) is not int or not (badge == 0 or (11 <= badge <= 116 and 1 <= badge % 10 <= 6)):
+    if badge is None or (type(badge) is int and badge == 0):
+        fields["rank_status"] = "unknown"
+    elif type(badge) is int and 11 <= badge <= 116 and 1 <= badge % 10 <= 6:
+        fields["rank_status"] = "known"
+    else:
+        fields["rank_status"] = "invalid"
         fields["average_badge"] = None
-    fields["scored_win"] = (fields["not_scored"] is False and fields["match_outcome"] == "TeamWin"
-                            and fields["winning_team"] in ("Team0", "Team1"))
+    fields["has_scored_winner"] = (
+        fields["duration_s"] > 0 and fields["not_scored"] is False and fields["match_outcome"] == "TeamWin"
+        and fields["winning_team"] in ("Team0", "Team1")
+    )
     return fields
 
 
 def parse(body, ids):
     """Join by ID, never by position. Reject ambiguous batches before saving."""
-    rows = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields)
+    rows = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
     if not isinstance(rows, list):
         raise ValueError("expected array")
     found, invalid = {}, set()
@@ -129,7 +146,13 @@ def cached(folder, wanted):
     hits = {}
     invalid = expired = 0
     now = int(time.time())
-    for path in folder.glob("*.snapshot"):
+    # glob can suppress access errors. Only an absent cache is an ordinary miss.
+    try:
+        with os.scandir(folder) as entries:
+            paths = [folder / e.name for e in entries if e.name.endswith(".snapshot")]
+    except FileNotFoundError:
+        return hits, invalid, expired
+    for path in paths:
         try:
             if path.is_symlink() or not path.is_file():
                 raise ValueError
@@ -138,7 +161,7 @@ def cached(folder, wanted):
             if len(data) > MAX_BYTES + 2048 or hashlib.sha256(data).hexdigest() != path.stem:
                 raise ValueError
             header, body = data.split(b"\n", 1)
-            meta = json.loads(header, object_pairs_hook=unique_fields)
+            meta = json.loads(header, object_pairs_hook=unique_fields, parse_constant=reject_constant)
             ids, stamp = meta["ids"], meta["fetched_at"]
             if (meta["endpoint"] != ENDPOINT or not isinstance(ids, list)
                     or not 1 <= len(ids) <= BATCH or not all(map(valid_id, ids))
@@ -153,7 +176,7 @@ def cached(folder, wanted):
             for key, row in rows.items():
                 if key in wanted and (key not in hits or stamp > hits[key]["fetched_at"]):
                     hits[key] = dict(row, source="cache", fetched_at=stamp, snapshot=path.stem)
-        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        except (ValueError, TypeError, KeyError, RecursionError):
             invalid += 1
     return hits, invalid, expired
 
@@ -194,12 +217,13 @@ def collect(folder, ids, online=False):
             errors.update(dict.fromkeys(batch, "cache_write_failed"))
             stop = "not_attempted"
 
+    ranks = Counter(row["rank_status"] for row in hits.values())
     return {
         "endpoint": ENDPOINT, "requested": len(ids), "unique": len(unique),
         "requests": calls, "cached": reused, "fetched": len(hits) - reused,
         "failed": len(errors), "invalid_snapshots": invalid, "expired_snapshots": expired,
-        "rank_known": sum(bool(row["average_badge"]) for row in hits.values()),
-        "scored_wins": sum(row["scored_win"] for row in hits.values()),
+        "rank_known": ranks["known"], "rank_unknown": ranks["unknown"], "rank_invalid": ranks["invalid"],
+        "matches_with_scored_winner": sum(row["has_scored_winner"] for row in hits.values()),
         "matches": [hits[key] for key in unique if key in hits],
         "errors": [{"match_id": key, "reason": reason} for key, reason in errors.items()],
     }
@@ -210,6 +234,7 @@ def main():
     parser.add_argument("topic", type=Path, help="private working directory outside the skill")
     parser.add_argument("ids", type=match_id, nargs="+", help="up to 180 public match IDs")
     parser.add_argument("--fetch", action="store_true", help="GET missing headers from Deadlock API")
+    parser.add_argument("--details", action="store_true", help="include match records and per-ID errors")
     args = parser.parse_args()
     if len(args.ids) > 180:
         parser.error("split requests into groups of at most 180 IDs")
@@ -218,6 +243,8 @@ def main():
         folder = topic / "match-info-v1"
         if topic.is_relative_to(SKILL) or folder.is_symlink() or folder.is_junction():
             parser.error("use a private topic outside the skill without a linked cache")
+        if topic.is_file() or folder.is_file():
+            parser.error("topic and cache must be directories")
         if args.fetch:
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             with _core.topic_lock(folder / ".lock", timeout=2):
@@ -226,7 +253,10 @@ def main():
             report = collect(folder, args.ids)
     except (OSError, RuntimeError):
         parser.error("cannot access or lock the match cache")
-    print(json.dumps(report, allow_nan=False))
+    if not args.details:
+        del report["matches"]
+        report["error_counts"] = Counter(e["reason"] for e in report.pop("errors"))
+    print(json.dumps(report, allow_nan=False, separators=(",", ":")))
     return 1 if report["failed"] else 0
 
 
