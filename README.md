@@ -19,7 +19,7 @@ Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
-[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok] · [Perplexity][try-perplexity]
+[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok]
 
 ## Use the skill
 
@@ -59,4 +59,3 @@ The six unchanged [imozuru modules](skills/deadlock-uradori/scripts) by MaryCach
 [try-chatgpt]: https://chatgpt.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
 [try-claude]: https://claude.ai/new?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
 [try-grok]: https://grok.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-perplexity]: https://www.perplexity.ai/search?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0AHow%20has%20the%20high-rank%20meta%20changed%20since%20last%20season%3F%0AGive%20me%20your%20top%20three%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
