@@ -59,7 +59,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 ### Skills CLI
 
-ターミナルで次のコマンドを実行し、[Skills CLI](https://github.com/vercel-labs/skills) の案内に従ってください。
+ターミナルで次のコマンドを実行し、[Skills CLI](https://github.com/vercel-labs/skills#skills) の案内に従ってください。
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori
