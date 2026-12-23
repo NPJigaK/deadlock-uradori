@@ -53,11 +53,34 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
 
+## インストール方法
+
+公開Webを検索できる Agent Skills 対応の環境で、次のいずれかの方法を選んでください。
+
+### Skills CLI
+
+ターミナルで次のコマンドを実行し、[Skills CLI](https://github.com/vercel-labs/skills#skills) の案内に従ってください。
+
+```bash
+npx skills add NPJigaK/deadlock-uradori
+```
+
+### 手動インストール
+
+[最新版のZIPをダウンロード](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip)して展開し、直下に `SKILL.md` がある `deadlock-uradori` フォルダを丸ごとお使いのエージェントのスキル配置先にコピーします。
+
+| AIエージェント | スキル配置先 |
+| --- | --- |
+| Claude Code | `~/.claude/skills/` |
+| Codex | `~/.agents/skills/` |
+| Gemini CLI | `~/.gemini/skills/` |
+
+ほかの Agent Skills 対応 AI エージェントでも導入可能です。それぞれの公式の導入手順に従ってください。
+
 ## 使い方
 
-1. 公開Webを検索できる Agent Skills 対応の環境で、[deadlock-uradori フォルダ](skills/deadlock-uradori)を丸ごとローカルのスキル配置先に置きます。ファイルを直接指定できる環境では、フォルダ構成を保ったまま [SKILL.md](skills/deadlock-uradori/SKILL.md) を指定します。
-2. 「`deadlock-uradori` を使って」と添え、好きな言語で質問します。特定のパッチ、モード、ヒーローが前提なら併記してください。指定がなければ、現在プレイできる内容を優先します。
-3. 発見を重視する場合は「通説を覆す反例を探して」「見落とされている相互作用から新しい戦術を考えて」などと依頼します。必要に応じて調査中に新しい問いを立て、映像を確認できる環境では実演も追います。確認できなかった点や未検証の考案は回答で区別します。
+1. 「`deadlock-uradori` を使って」と添え、好きな言語で質問します。特定のパッチ、モード、ヒーローが前提なら併記してください。指定がなければ、現在プレイできる内容を優先します。
+2. 発見を重視する場合は「通説を覆す反例を探して」「見落とされている相互作用から新しい戦術を考えて」などと依頼します。必要に応じて調査中に新しい問いを立て、映像を確認できる環境では実演も追います。確認できなかった点や未検証の考案は回答で区別します。
 
 Python がなくても、エージェントが公開情報を調べ、根拠を記録できます。**原文照合などの補助ツールには Python 3.12 以上が必要です。** 標準ライブラリで動作しますが、字幕やPDFの抽出には追加ツールが必要な場合があります。必要な imozuru のモジュールは同梱しています。別途の imozuru 導入、ゲームのアカウント、非公開リプレイは不要です。
 
