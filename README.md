@@ -114,9 +114,6 @@ Examples of personal skills directories for agents that support Agent Skills and
 
 For other agents, follow their official installation instructions. If your agent accepts a file path, point it to [SKILL.md](skills/deadlock-uradori/SKILL.md) and keep the folder intact.
 
-> [!NOTE]
-> The commands above install from `main`, which may include unreleased changes. The ZIP contains the latest official release.
-
 ## Usage
 
 1. Ask the host to use `deadlock-uradori` in your preferred language. Mention the patch, mode or hero if it affects your decision. By default the skill investigates the currently playable game.

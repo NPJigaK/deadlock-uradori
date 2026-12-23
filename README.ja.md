@@ -114,9 +114,6 @@ npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 
 ほかのエージェントでは、公式の導入手順に従ってください。ファイルを直接指定できる場合は、フォルダ構成を保ったまま [SKILL.md](skills/deadlock-uradori/SKILL.md) を指定します。
 
-> [!NOTE]
-> 上のコマンドでは、未リリースの変更を含むことがある `main` ブランチからインストールします。ZIPには最新の正式版が入っています。
-
 ## 使い方
 
 1. 「`deadlock-uradori` を使って」と添え、好きな言語で質問します。特定のパッチ、モード、ヒーローが前提なら併記してください。指定がなければ、現在プレイできる内容を優先します。
