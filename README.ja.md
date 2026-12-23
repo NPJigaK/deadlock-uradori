@@ -8,9 +8,17 @@
 
 名前の「裏取り」には、対戦相手の背後を取ることと、情報の裏付けを確かめることの二つの意味を込めています。
 
-> deadlock-uradori を使って。同じ壁から2回ジャンプしているプレイヤーを見た。今のパッチでも逃げるときに使える？ 失敗例を探して、不安定なら別のルートも提案してほしい。
+## AIチャットで試す
 
-映像で確認できたこと、プレイヤーの報告、AIの推測を分けて、まず試す手順と失敗する条件を示します。新しい技の案には、なぜ成立しそうか、どう確かめるかも添えます。
+```text
+今シーズンのDeadlock、ソロでランクを上げるなら誰がおすすめ？
+前シーズンから上位帯の環境がどう変わったかを踏まえて、今練習する価値があるヒーローを3人、理由付きで教えて。
+
+このスキルを使ってね。
+https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
+```
+
+[ChatGPT][try-chatgpt] · [Claude][try-claude] · [Grok][try-grok] · [Perplexity][try-perplexity]
 
 ## 使い方
 
@@ -21,6 +29,10 @@
 Python がなくても、エージェントが公開情報を調べ、根拠を記録できます。**原文照合などの補助ツールと開発用テストには Python 3.12 以上が必要です。** 標準ライブラリで動作しますが、字幕やPDFの抽出には追加ツールが必要な場合があります。必要な imozuru のモジュールは同梱しています。別途の imozuru 導入、ゲームのアカウント、非公開リプレイは不要です。
 
 ## 反例が見つかると、答えはどう変わるか
+
+> deadlock-uradori を使って。同じ壁から2回ジャンプしているプレイヤーを見た。今のパッチでも逃げるときに使える？ 失敗例を探して、不安定なら別のルートも提案してほしい。
+
+映像で確認できたこと、プレイヤーの報告、AIの推測を分けて、まず試す手順と失敗する条件を示します。新しい技の案には、なぜ成立しそうか、どう確かめるかも添えます。
 
 [架空の壁ジャンプの調査例](examples/demo/README.md)では、成功例から出発し、矛盾する報告や未確認の映像にたどり着きます。オフライン試験は資料を一時フォルダに作ります。リポジトリのルートで次のコマンドを実行してください。
 
@@ -42,3 +54,8 @@ python -B -m unittest discover -s tests -v
 Copyright © 2026 NPJigaK。Uradori 独自部分には [PolyForm Strict License 1.0.0](LICENSE) を適用します。非商用目的での利用を認め、再配布、改変、派生物の作成を許諾していません。詳細はライセンス原文をご確認ください。
 
 MaryCache による [imozuru の6モジュール](skills/deadlock-uradori/scripts)は無改変で同梱し、元の [MIT ライセンス](skills/deadlock-uradori/scripts/LICENSE)を維持しています。対象ファイルと取得した版は[出典一覧](skills/deadlock-uradori/UPSTREAM.md)に記載しています。本プロジェクトは Valve 非公式です。
+
+[try-chatgpt]: https://chatgpt.com/?q=%E4%BB%8A%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%AEDeadlock%E3%80%81%E3%82%BD%E3%83%AD%E3%81%A7%E3%83%A9%E3%83%B3%E3%82%AF%E3%82%92%E4%B8%8A%E3%81%92%E3%82%8B%E3%81%AA%E3%82%89%E8%AA%B0%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%E5%89%8D%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%8B%E3%82%89%E4%B8%8A%E4%BD%8D%E5%B8%AF%E3%81%AE%E7%92%B0%E5%A2%83%E3%81%8C%E3%81%A9%E3%81%86%E5%A4%89%E3%82%8F%E3%81%A3%E3%81%9F%E3%81%8B%E3%82%92%E8%B8%8F%E3%81%BE%E3%81%88%E3%81%A6%E3%80%81%E4%BB%8A%E7%B7%B4%E7%BF%92%E3%81%99%E3%82%8B%E4%BE%A1%E5%80%A4%E3%81%8C%E3%81%82%E3%82%8B%E3%83%92%E3%83%BC%E3%83%AD%E3%83%BC%E3%82%923%E4%BA%BA%E3%80%81%E7%90%86%E7%94%B1%E4%BB%98%E3%81%8D%E3%81%A7%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude]: https://claude.ai/new?q=%E4%BB%8A%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%AEDeadlock%E3%80%81%E3%82%BD%E3%83%AD%E3%81%A7%E3%83%A9%E3%83%B3%E3%82%AF%E3%82%92%E4%B8%8A%E3%81%92%E3%82%8B%E3%81%AA%E3%82%89%E8%AA%B0%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%E5%89%8D%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%8B%E3%82%89%E4%B8%8A%E4%BD%8D%E5%B8%AF%E3%81%AE%E7%92%B0%E5%A2%83%E3%81%8C%E3%81%A9%E3%81%86%E5%A4%89%E3%82%8F%E3%81%A3%E3%81%9F%E3%81%8B%E3%82%92%E8%B8%8F%E3%81%BE%E3%81%88%E3%81%A6%E3%80%81%E4%BB%8A%E7%B7%B4%E7%BF%92%E3%81%99%E3%82%8B%E4%BE%A1%E5%80%A4%E3%81%8C%E3%81%82%E3%82%8B%E3%83%92%E3%83%BC%E3%83%AD%E3%83%BC%E3%82%923%E4%BA%BA%E3%80%81%E7%90%86%E7%94%B1%E4%BB%98%E3%81%8D%E3%81%A7%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok]: https://grok.com/?q=%E4%BB%8A%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%AEDeadlock%E3%80%81%E3%82%BD%E3%83%AD%E3%81%A7%E3%83%A9%E3%83%B3%E3%82%AF%E3%82%92%E4%B8%8A%E3%81%92%E3%82%8B%E3%81%AA%E3%82%89%E8%AA%B0%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%E5%89%8D%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%8B%E3%82%89%E4%B8%8A%E4%BD%8D%E5%B8%AF%E3%81%AE%E7%92%B0%E5%A2%83%E3%81%8C%E3%81%A9%E3%81%86%E5%A4%89%E3%82%8F%E3%81%A3%E3%81%9F%E3%81%8B%E3%82%92%E8%B8%8F%E3%81%BE%E3%81%88%E3%81%A6%E3%80%81%E4%BB%8A%E7%B7%B4%E7%BF%92%E3%81%99%E3%82%8B%E4%BE%A1%E5%80%A4%E3%81%8C%E3%81%82%E3%82%8B%E3%83%92%E3%83%BC%E3%83%AD%E3%83%BC%E3%82%923%E4%BA%BA%E3%80%81%E7%90%86%E7%94%B1%E4%BB%98%E3%81%8D%E3%81%A7%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-perplexity]: https://www.perplexity.ai/search?q=%E4%BB%8A%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%AEDeadlock%E3%80%81%E3%82%BD%E3%83%AD%E3%81%A7%E3%83%A9%E3%83%B3%E3%82%AF%E3%82%92%E4%B8%8A%E3%81%92%E3%82%8B%E3%81%AA%E3%82%89%E8%AA%B0%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%E5%89%8D%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3%E3%81%8B%E3%82%89%E4%B8%8A%E4%BD%8D%E5%B8%AF%E3%81%AE%E7%92%B0%E5%A2%83%E3%81%8C%E3%81%A9%E3%81%86%E5%A4%89%E3%82%8F%E3%81%A3%E3%81%9F%E3%81%8B%E3%82%92%E8%B8%8F%E3%81%BE%E3%81%88%E3%81%A6%E3%80%81%E4%BB%8A%E7%B7%B4%E7%BF%92%E3%81%99%E3%82%8B%E4%BE%A1%E5%80%A4%E3%81%8C%E3%81%82%E3%82%8B%E3%83%92%E3%83%BC%E3%83%AD%E3%83%BC%E3%82%923%E4%BA%BA%E3%80%81%E7%90%86%E7%94%B1%E4%BB%98%E3%81%8D%E3%81%A7%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
