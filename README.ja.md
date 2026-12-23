@@ -2,7 +2,7 @@
 
 [![SkillSpector scan](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml/badge.svg?branch=main)](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml?query=branch%3Amain)
 
-[English](README.md) · [オフラインで試せる例](examples/demo/README.md) · [探索方針の根拠](skills/deadlock-uradori/references/theory.md)
+[English](README.md) · [探索方針の根拠](skills/deadlock-uradori/references/theory.md)
 
 **Valve の Deadlock を調べるための、開発中の Agent Skill です。** 何が使えるか、どんな場面で失敗するか、見過ごされている手はないか。最初に見つけた情報から原典や反例をたどり、試合中の判断を変える手がかりを探します。
 
@@ -55,13 +55,9 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 Python がなくても、エージェントが公開情報を調べ、根拠を記録できます。**原文照合などの補助ツールと開発用テストには Python 3.12 以上が必要です。** 標準ライブラリで動作しますが、字幕やPDFの抽出には追加ツールが必要な場合があります。必要な imozuru のモジュールは同梱しています。別途の imozuru 導入、ゲームのアカウント、非公開リプレイは不要です。
 
-## 反例が見つかると、答えはどう変わるか
+## 開発用テスト
 
-> deadlock-uradori を使って。同じ壁から2回ジャンプしているプレイヤーを見た。今のパッチでも逃げるときに使える？ 失敗例を探して、不安定なら別のルートも提案してほしい。
-
-映像で確認できたこと、プレイヤーの報告、AIの推測を分けて、まず試す手順と失敗する条件を示します。新しい技の案には、なぜ成立しそうか、どう確かめるかも添えます。
-
-[架空の壁ジャンプの調査例](examples/demo/README.md)では、成功例から出発し、矛盾する報告や未確認の映像にたどり着きます。オフライン試験は資料を一時フォルダに作ります。リポジトリのルートで次のコマンドを実行してください。
+リポジトリのルートで次のコマンドを実行してください。
 
 ```sh
 python -B tools/check_upstream.py
