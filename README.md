@@ -13,8 +13,7 @@
 ### Beginner
 
 ```text
-Which heroes should I learn to climb solo in Deadlock this season?
-Based on what changed since last season, give me three beginner-friendly picks and explain why.
+I keep getting wrecked by Lash. What are a few ways to counter him?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -25,8 +24,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ### Intermediate
 
 ```text
-I win my lane in Deadlock but fall behind on souls by midgame.
-Find examples from recent high-rank matches that show when to join a teamfight and when to keep pushing.
+Every time Vindicta hit me with her ult, I got stunned. What was going on?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -37,8 +35,7 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 ### Expert
 
 ```text
-How can I steal Rejuvenator in Deadlock when the enemy is about to finish Mid Boss?
-Find an overlooked ability and item combo for the current patch. Walk me through the entry, steal and escape, including what could shut it down.
+Can you use match data to analyze how our win rate changes with the number of Rifts we give up to the enemy team uncontested?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -86,12 +83,12 @@ Copyright © 2026 NPJigaK. Original Uradori material is available under the [Pol
 
 The six unchanged [imozuru modules](skills/deadlock-uradori/scripts) by MaryCache retain their [MIT license](skills/deadlock-uradori/scripts/LICENSE). [Upstream details](skills/deadlock-uradori/UPSTREAM.md) identify the exact source revision and files. This independent project is unaffiliated with Valve.
 
-[try-chatgpt-1]: https://chatgpt.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
-[try-claude-1]: https://claude.ai/new?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-1]: https://grok.com/?q=Which%20heroes%20should%20I%20learn%20to%20climb%20solo%20in%20Deadlock%20this%20season%3F%0ABased%20on%20what%20changed%20since%20last%20season%2C%20give%20me%20three%20beginner-friendly%20picks%20and%20explain%20why.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-chatgpt-2]: https://chatgpt.com/?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
-[try-claude-2]: https://claude.ai/new?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-2]: https://grok.com/?q=I%20win%20my%20lane%20in%20Deadlock%20but%20fall%20behind%20on%20souls%20by%20midgame.%0AFind%20examples%20from%20recent%20high-rank%20matches%20that%20show%20when%20to%20join%20a%20teamfight%20and%20when%20to%20keep%20pushing.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-chatgpt-3]: https://chatgpt.com/?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
-[try-claude-3]: https://claude.ai/new?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-3]: https://grok.com/?q=How%20can%20I%20steal%20Rejuvenator%20in%20Deadlock%20when%20the%20enemy%20is%20about%20to%20finish%20Mid%20Boss%3F%0AFind%20an%20overlooked%20ability%20and%20item%20combo%20for%20the%20current%20patch.%20Walk%20me%20through%20the%20entry%2C%20steal%20and%20escape%2C%20including%20what%20could%20shut%20it%20down.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-1]: https://chatgpt.com/?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-1]: https://claude.ai/new?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-1]: https://grok.com/?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-2]: https://chatgpt.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-2]: https://claude.ai/new?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-2]: https://grok.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-3]: https://chatgpt.com/?q=Can%20you%20use%20match%20data%20to%20analyze%20how%20our%20win%20rate%20changes%20with%20the%20number%20of%20Rifts%20we%20give%20up%20to%20the%20enemy%20team%20uncontested%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1
+[try-claude-3]: https://claude.ai/new?q=Can%20you%20use%20match%20data%20to%20analyze%20how%20our%20win%20rate%20changes%20with%20the%20number%20of%20Rifts%20we%20give%20up%20to%20the%20enemy%20team%20uncontested%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-3]: https://grok.com/?q=Can%20you%20use%20match%20data%20to%20analyze%20how%20our%20win%20rate%20changes%20with%20the%20number%20of%20Rifts%20we%20give%20up%20to%20the%20enemy%20team%20uncontested%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
