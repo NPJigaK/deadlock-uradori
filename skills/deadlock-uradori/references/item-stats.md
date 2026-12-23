@@ -1,0 +1,30 @@
+# Check public item statistics
+
+Use Python 3.12+ from the skill directory. Choose one public hero, whole UTC days, normal ranked and unranked games together, no rank filter or grouping. Resolve item IDs separately. Never drop other requested filters to fit this tool.
+
+## Fetch and check
+
+Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for match counts, buyer win rates and buy times. Supply the hero ID, first and last UTC dates, then up to 100 item IDs. For each supplied figure append `--check ITEM FIELD VALUE UNIT` with its original unit.
+
+```bash
+python -I -B -X utf8 scripts/item_stats.py --fetch wpa DIR 84 2026-12-16 2026-12-22 123 456 --check 123 wpa +0.125 %
+```
+
+The command creates DIR itself (e.g. `../sample` from the skill directory). It makes one public GET without credentials, redirects or retries. Respect rate limits. Never repeat the GET on a mismatch or missing row. If both files exist, reuse them to check the available items.
+
+## Reuse offline
+
+```bash
+python -I -B -X utf8 scripts/item_stats.py --record DIR/response.json DIR/request.jsonl 84 2026-12-16 2026-12-22 123 456
+```
+
+Use this for the same snapshot. Live data can change even for past dates. Cite the original URL and retrieval time. Discard temporary files after research. For other recorded direct GETs, supply the exact UTF-8 response and a JSONL file with one matching record (`url`, ISO `utc`, lowercase `sha256`, optional byte `size`, row `count`, `file`, `seconds`). Each file is limited to 4 MiB. The digest checks consistency, not authenticity or freshness.
+
+## Interpret
+
+- Exit 0 returns the selected rows. Without checks this is extraction only. Copy values with their units, hero, window and item IDs. Cite the returned URL and date.
+- Exit 1 lists mismatches with expected values. Correct the claim before use. Exit 2 means the scope, source or selection could not be verified. Missing rows are unknown.
+- `wpa`, `wpa_low` and `wpa_high` use percentage points (`pt`, three decimal places). This experimental comparison is against other purchases at similar game time and estimated win probability for the same hero and item tier. Never infer a direct two-item test, purchase order or a causal effect. The hero filter still applies when `hero_wpa_raw` is null.
+- `win_rate` is 100 × wins / matches (`%`). `avg_buy_time_s` uses seconds (`s`). Both use two decimal places. Rounding is nearest, ties away from zero. Counts use their field names as units (`purchases`, `matches`, `wins`, `losses`). Never substitute one denominator for another.
+
+Use `interval_contains_zero` from the original bounds instead of inferring it from rounded values. If Python or the exact profile is unavailable, inspect the [API definition](https://api.deadlock-api.com/openapi.json) and source row manually. Disclose gaps. Do not transfer these definitions to another provider's WPA.

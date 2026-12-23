@@ -3,9 +3,7 @@
 
 import argparse
 from collections import Counter
-from contextlib import suppress
 import hashlib
-import http.client
 import json
 import os
 from pathlib import Path
@@ -15,56 +13,21 @@ import time
 from datetime import datetime
 from itertools import batched
 
-SKILL = Path(__file__).resolve().parents[1]
-IMOZURU = SKILL / "scripts" / "imozuru"
-sys.path.insert(0, str(IMOZURU))
-# An embedding host may have already imported an unrelated module with the same name.
-for name in ("_core", "fetch"):
-    if name in sys.modules and getattr(sys.modules[name], "__file__", None) != str(IMOZURU / f"{name}.py"):
-        raise ImportError(f"Conflicting {name} module. Run this CLI in an isolated Python process.")
-import _core
-import fetch
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+if "deadlock_api" in sys.modules and getattr(sys.modules["deadlock_api"], "__file__", None) != str(SCRIPTS / "deadlock_api.py"):
+    raise ImportError("Conflicting deadlock_api module. Run this CLI in an isolated Python process.")
+import deadlock_api as api
 
-HOST = "api.deadlock-api.com"
 PATH = "/v1/matches/metadata?include_info=true&match_ids="
-ENDPOINT = "https://" + HOST + PATH
+ENDPOINT = "https://" + api.HOST + PATH
 BATCH = 30
 MAX_BYTES = 256 * 1024
 MAX_AGE = 24 * 3600
 
 
-class Failure(Exception):
-    """A safe diagnostic for the host, without server content or local paths."""
-
-
 def request(ids):
-    # Reuse the pinned upstream dialer. No URL input, redirects, proxies or credentials.
-    conn = None
-    try:
-        conn = fetch._PinnedHTTPSConnection(HOST, timeout=12)
-        conn.request("GET", PATH + ",".join(map(str, ids)), headers={
-            "Accept": "application/json",
-            "User-Agent": "Deadlock-Uradori/1.0 (+https://github.com/NPJigaK/deadlock-uradori)",
-        })
-        with conn.getresponse() as response:
-            if response.status != 200:
-                raise Failure(f"http_{response.status}")
-            if response.headers.get_content_type() != "application/json":
-                raise Failure("unexpected_content_type")
-            body = response.read(MAX_BYTES + 1)
-            if len(body) > MAX_BYTES or response.length:
-                raise Failure("invalid_size")
-            return body
-    except TimeoutError:
-        raise Failure("timeout")
-    except fetch.UnsafeURL:
-        raise Failure("destination_unavailable")
-    except (OSError, http.client.HTTPException):
-        raise Failure("network_error")
-    finally:
-        if conn is not None:
-            with suppress(OSError):
-                conn.close()
+    return api.get_json(PATH + ",".join(map(str, ids)), MAX_BYTES)
 
 
 def valid_id(value):
@@ -138,7 +101,7 @@ def save(folder, ids, body, timestamp):
     header = {"endpoint": ENDPOINT, "ids": ids, "fetched_at": timestamp}
     data = json.dumps(header).encode() + b"\n" + body
     digest = hashlib.sha256(data).hexdigest()
-    _core.atomic_write_bytes(folder / (digest + ".snapshot"), data)
+    api.atomic_write_bytes(folder / (digest + ".snapshot"), data)
     return digest
 
 
@@ -189,8 +152,11 @@ def collect(folder, ids, online=False):
     errors = {}
     calls = 0
     stop = None if online else "offline_miss"
-    if online and any(os.environ.get(k) == "1" for k in ("IMOZURU_ALLOW_PRIVATE", "IMOZURU_ALLOW_FAKE_IP")):
-        stop = "unsafe_environment"
+    if online:
+        try:
+            api.check_environment()
+        except api.Failure as error:
+            stop = str(error)
     for batch in batched(pending, BATCH):
         if stop:
             errors.update(dict.fromkeys(batch, stop))
@@ -207,7 +173,7 @@ def collect(folder, ids, online=False):
             for key in batch:
                 if key not in found:
                     errors[key] = "invalid_header" if key in bad_rows else "not_returned"
-        except Failure as error:
+        except api.Failure as error:
             errors.update(dict.fromkeys(batch, str(error)))
             stop = "not_attempted"
         except (ValueError, RecursionError):
@@ -241,13 +207,13 @@ def main():
     try:
         topic = args.topic.resolve()
         folder = topic / "match-info-v1"
-        if topic.is_relative_to(SKILL) or folder.is_symlink() or folder.is_junction():
+        if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
             parser.error("use a private topic outside the skill without a linked cache")
         if topic.is_file() or folder.is_file():
             parser.error("topic and cache must be directories")
         if args.fetch:
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            with _core.topic_lock(folder / ".lock", timeout=2):
+            with api.topic_lock(folder / ".lock", timeout=2):
                 report = collect(folder, args.ids, True)
         else:
             report = collect(folder, args.ids)
