@@ -14,7 +14,7 @@
 
 ## Try it in an AI chat
 
-Try any example below using its links, or copy the prompt into **your favorite AI agent**.
+Copy any prompt below into **your favorite AI agent**. You can also try the beginner and intermediate examples directly from the links.
 
 ### Beginner
 
@@ -38,16 +38,14 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
 
-### Expert
+### Expert (local environment recommended)
 
 ```text
-How often do teams win when they give up a Rift uncontested? Use real match data to show the match count and win rate by number of Rifts conceded without a fight. In your analysis, account for the possibility that teams were already behind and had little choice but to give up the Rift.
+How much does a team's win rate change depending on how many Rifts they give up uncontested? Could it just be that the teams giving them up are already behind?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
 ```
-
-[ChatGPT][try-chatgpt-3] · [Claude][try-claude-3] · [Grok][try-grok-3]
 
 ## Use the skill
 
@@ -90,6 +88,3 @@ The six unchanged [imozuru modules](skills/deadlock-uradori/scripts) by MaryCach
 [try-chatgpt-2]: https://chatgpt.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
 [try-claude-2]: https://claude.ai/new?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
 [try-grok-2]: https://grok.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-chatgpt-3]: https://chatgpt.com/?q=How%20often%20do%20teams%20win%20when%20they%20give%20up%20a%20Rift%20uncontested%3F%20Use%20real%20match%20data%20to%20show%20the%20match%20count%20and%20win%20rate%20by%20number%20of%20Rifts%20conceded%20without%20a%20fight.%20In%20your%20analysis%2C%20account%20for%20the%20possibility%20that%20teams%20were%20already%20behind%20and%20had%20little%20choice%20but%20to%20give%20up%20the%20Rift.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
-[try-claude-3]: https://claude.ai/new?q=How%20often%20do%20teams%20win%20when%20they%20give%20up%20a%20Rift%20uncontested%3F%20Use%20real%20match%20data%20to%20show%20the%20match%20count%20and%20win%20rate%20by%20number%20of%20Rifts%20conceded%20without%20a%20fight.%20In%20your%20analysis%2C%20account%20for%20the%20possibility%20that%20teams%20were%20already%20behind%20and%20had%20little%20choice%20but%20to%20give%20up%20the%20Rift.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-3]: https://grok.com/?q=How%20often%20do%20teams%20win%20when%20they%20give%20up%20a%20Rift%20uncontested%3F%20Use%20real%20match%20data%20to%20show%20the%20match%20count%20and%20win%20rate%20by%20number%20of%20Rifts%20conceded%20without%20a%20fight.%20In%20your%20analysis%2C%20account%20for%20the%20possibility%20that%20teams%20were%20already%20behind%20and%20had%20little%20choice%20but%20to%20give%20up%20the%20Rift.%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
