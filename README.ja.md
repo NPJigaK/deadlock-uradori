@@ -65,19 +65,13 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 npx skills add NPJigaK/deadlock-uradori
 ```
 
-プロジェクトを問わず使えるように個人用にインストールする場合は、上のコマンドの代わりに、下からお使いのエージェントを選んでください。
-
-<details>
-<summary><strong>Claude Code</strong></summary>
+#### Claude Code
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a claude-code -g
 ```
 
-</details>
-
-<details>
-<summary><strong>Codex</strong></summary>
+#### Codex
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a codex -g
@@ -89,16 +83,11 @@ npx skills add NPJigaK/deadlock-uradori -a codex -g
 $skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
 ```
 
-</details>
-
-<details>
-<summary><strong>Gemini CLI</strong></summary>
+#### Gemini CLI
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 ```
-
-</details>
 
 ### 手動インストール
 

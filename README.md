@@ -65,19 +65,13 @@ Run this command in your terminal with the [Skills CLI](https://github.com/verce
 npx skills add NPJigaK/deadlock-uradori
 ```
 
-To install for your user account across projects, choose your agent below instead.
-
-<details>
-<summary><strong>Claude Code</strong></summary>
+#### Claude Code
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a claude-code -g
 ```
 
-</details>
-
-<details>
-<summary><strong>Codex</strong></summary>
+#### Codex
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a codex -g
@@ -89,16 +83,11 @@ Alternatively, paste this into Codex to use its built-in skill installer.
 $skill-installer https://github.com/NPJigaK/deadlock-uradori/tree/main/skills/deadlock-uradori
 ```
 
-</details>
-
-<details>
-<summary><strong>Gemini CLI</strong></summary>
+#### Gemini CLI
 
 ```bash
 npx skills add NPJigaK/deadlock-uradori -a gemini-cli -g
 ```
-
-</details>
 
 ### Manual installation
 
