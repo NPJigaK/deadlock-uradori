@@ -5,6 +5,22 @@ For a population question, first define the sample and how the IDs were selected
 These headers cannot show who contested a rift, player ranks or the effect of giving up an objective.
 Follow the [comparison checks](search-routes.md#4-fair-comparisons) before drawing conclusions.
 
+## Kills and net worth at a game time
+
+For one public normal ranked match, use a private TOPIC outside the skill and up to 12 inclusive game times (M:SS or end). Replace the example ID. Omit --fetch for offline reuse.
+
+```bash
+python -I -B -X utf8 scripts/matches.py TOPIC 123 --at 10:00 12:00 15:00 end --fetch
+```
+
+Read `through_inclusive` per time. Cite `endpoint`. Name the winning team. Kills are cumulative, and differences are winner minus opponent. Subtract checked cumulative values for an interval. Keep kills and assets separate.
+
+- `sample_and_log` checks all players at the sample and the previous one when present. `log_between_samples` is the event count through the requested second, checked against surrounding samples. State the two times. The exact second comes from the log.
+- Report a conflict as conflicting records, a missing sample as unavailable. Never fill either from the final totals. Net worth is the sum of the players' stats at that sample only. At end, each asset value must also agree with the player's total. Do not interpolate or infer a cause. A death without a credited killer adds no kill.
+- Exit 0 means the response was read. Check field status even then. Exit 1 indicates a request, record or offline miss. Exit 2 indicates a usage or storage problem. One GET at most, no Steam fallback or replay job. Respect rate limits. The private raw snapshot in `TOPIC/match-state-v1-ID` may include player identifiers. Reuse it for 24 hours across times and keep it private.
+
+If Python is unavailable, use authorized public metadata and the same checks where possible. State which facts you could verify.
+
 ## Read or resume
 
 From the installed skill directory, replace TOPIC with a private working directory outside the installation.
