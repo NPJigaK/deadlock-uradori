@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_state import record
-import match_examples as ex
+import match_discovery as discovery
 
 
 DAY = date(2026, 1, 1)
@@ -37,16 +37,16 @@ def sources():
     return row, detail
 
 
-class ExampleTests(unittest.TestCase):
+class DiscoveryTests(unittest.TestCase):
     def setUp(self):
         self.row, self.detail = sources()
         self.batch = [dict(deepcopy(self.row), match_id=i) for i in range(60, 0, -1)]
 
     def select(self, second=720, kills=2, assets=36):
-        return ex.select(self.batch, DAY, second, kills, assets)
+        return discovery.select(self.batch, DAY, second, kills, assets)
 
     def confirm(self, times=(720, 900, 1350), assets=36):
-        return ex.confirm(ex.to_info(self.row), self.detail, list(times), assets)
+        return discovery.confirm(discovery.to_info(self.row), self.detail, list(times), assets)
 
     def test_first_eligible_and_inclusive_cutoffs(self):
         self.batch[0]["winning_team"] = "Team0"
@@ -62,9 +62,9 @@ class ExampleTests(unittest.TestCase):
 
     def test_reject_wrong_cohort_even_after_first_candidate(self):
         with self.assertRaises(ValueError):
-            ex.select(self.batch[:-1], DAY, 720, 2, None)
+            discovery.select(self.batch[:-1], DAY, 720, 2, None)
         with self.assertRaises(ValueError):
-            ex.select(self.batch + [self.row], DAY, 720, 2, None)
+            discovery.select(self.batch + [self.row], DAY, 720, 2, None)
         for field, value in (("match_id", 2), ("match_id", 3), ("match_id", True), ("game_mode", "Other"),
                              ("match_mode", "Unranked"), ("duration_s", 1199),
                              ("start_time", "2026-01-02 00:00:00")):
@@ -103,7 +103,7 @@ class ExampleTests(unittest.TestCase):
                     del p[field]
                 batch = [dict(row, match_id=i) for i in range(60, 0, -1)]
                 with self.assertRaises(ValueError):
-                    ex.select(batch, DAY, 720, 2, 36)
+                    discovery.select(batch, DAY, 720, 2, 36)
 
     def test_identity_by_slot_and_match_header(self):
         self.detail["players"].reverse()
@@ -115,7 +115,7 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(later["kills"]["winner_minus_other"], -3)
         self.assertEqual(end["net_worth"]["winner_minus_other"], -36)
         with self.assertRaises(ValueError):
-            ex.confirm(ex.to_info(self.row), dict(self.detail, match_id=13), [720], None)
+            discovery.confirm(discovery.to_info(self.row), dict(self.detail, match_id=13), [720], None)
         for field, value in (("start_time", self.detail["start_time"] + 1),
                              ("duration_s", 1351), ("winning_team", 0)):
             with self.subTest(field=field):
@@ -124,7 +124,7 @@ class ExampleTests(unittest.TestCase):
                 if field == "duration_s":
                     for player in other["players"]:
                         player["stats"][-1]["time_stamp_s"] = value
-                self.assertEqual(ex.confirm(ex.to_info(self.row), other, [720], None)["status"],
+                self.assertEqual(discovery.confirm(discovery.to_info(self.row), other, [720], None)["status"],
                                  "sources_disagree")
         # Swap two uninvolved players with identical scores, keeping the roster balanced.
         for player in self.detail["players"]:
@@ -193,55 +193,57 @@ class RequestTests(unittest.TestCase):
         self.day = json.dumps([dict(row, match_id=i) for i in range(60, 0, -1)]).encode()
         self.detail = json.dumps({"match_info": dict(detail, match_id=60)}).encode()
         self.args = [self.topic, DAY, [720], 2, None]
-        self.url = ex.day_path(DAY)
+        self.url = discovery.day_path(DAY)
 
     def test_one_call_and_reuse_in_either_direction(self):
-        with patch.object(ex.matches.api, "get_json", side_effect=[self.day, self.detail]) as get:
-            miss = ex.search(*self.args, False)
+        with patch.object(discovery.matches.api, "get_json", side_effect=[self.day, self.detail]) as get:
+            miss = discovery.search(*self.args, False)
             self.assertEqual((miss["status"], miss["requests"]), ("sample_unavailable", 0))
-            result = ex.search(*self.args, True)
+            result = discovery.search(*self.args, True)
             self.assertEqual((result["status"], result["requests"]), ("confirmed", 2))
             self.assertNotIn("players", json.dumps(result))
             self.assertIn("min_unix_timestamp=1767225600&max_unix_timestamp=1767311999", self.url)
-            self.assertEqual(get.call_args_list[0].args, (self.url, ex.LIMIT))
-            self.assertEqual(get.call_args_list[1].args, (ex.matches.detail_path(60), ex.matches.DETAIL_LIMIT))
+            self.assertEqual(get.call_args_list[0].args, (self.url, discovery.LIMIT))
+            self.assertEqual(get.call_args_list[1].args,
+                             (discovery.matches.detail_path(60), discovery.matches.DETAIL_LIMIT))
             folder = self.topic / "match-state-v1-60"
-            self.assertEqual(ex.matches.state(folder, 60, [900], True)["source"], "cache")
-            self.assertEqual(ex.search(self.topic, DAY, [900], 3, None, False)["requests"], 0)
-            self.assertEqual(ex.search(self.topic, DAY, [720], 9, None, True)["status"], "none_in_sample")
+            self.assertEqual(discovery.matches.state(folder, 60, [900], True)["source"], "cache")
+            self.assertEqual(discovery.search(self.topic, DAY, [900], 3, None, False)["requests"], 0)
+            self.assertEqual(discovery.search(self.topic, DAY, [720], 9, None, True)["status"], "none_in_sample")
             self.assertEqual(get.call_count, 2)
 
     def test_partial_response_throttle_and_resume(self):
         short = json.dumps(json.loads(self.day)[:-1]).encode()
-        with patch.object(ex.matches.api, "get_json", side_effect=[
-                short, self.day, ex.matches.api.Failure("http_429"), self.detail]) as get:
-            self.assertEqual(ex.search(*self.args, True)["status"], "sample_unavailable")
+        with patch.object(discovery.matches.api, "get_json", side_effect=[
+                short, self.day, discovery.matches.api.Failure("http_429"), self.detail]) as get:
+            self.assertEqual(discovery.search(*self.args, True)["status"], "sample_unavailable")
             self.assertFalse(list(self.topic.rglob("*.snapshot")))
-            result = ex.search(*self.args, True)
+            result = discovery.search(*self.args, True)
             self.assertEqual(result["detail"]["error"], "http_429")
             self.assertEqual(result["status"], "detail_unavailable")
             self.assertEqual(get.call_count, 3)
-            self.assertEqual(ex.search(*self.args, False)["requests"], 0)
-            self.assertEqual(ex.search(*self.args, True)["requests"], 1)
+            self.assertEqual(discovery.search(*self.args, False)["requests"], 0)
+            self.assertEqual(discovery.search(*self.args, True)["requests"], 1)
 
     def test_readonly_bad_digest_and_expiry(self):
-        with patch.object(ex.matches.api, "get_json", side_effect=[self.day, self.detail]):
-            result = ex.search(*self.args, True)
-        with patch.object(ex.matches.time, "time", return_value=result["fetched_at"] + 86400):
-            self.assertEqual(ex.search(*self.args, False)["expired_snapshots"], 1)
-        file, = self.topic.glob("match-examples-*/*.snapshot")
+        with patch.object(discovery.matches.api, "get_json", side_effect=[self.day, self.detail]):
+            result = discovery.search(*self.args, True)
+        with patch.object(discovery.matches.time, "time", return_value=result["fetched_at"] + 86400):
+            self.assertEqual(discovery.search(*self.args, False)["expired_snapshots"], 1)
+        file, = self.topic.glob(f"match-discovery-v1-{DAY}/*.snapshot")
         file.write_bytes(file.read_bytes()[:-1])
-        self.assertEqual(ex.search(*self.args, False)["invalid_snapshots"], 1)
-        with patch.object(Path, "open", side_effect=PermissionError), patch.object(ex.matches.api, "get_json") as get:
+        self.assertEqual(discovery.search(*self.args, False)["invalid_snapshots"], 1)
+        with (patch.object(Path, "open", side_effect=PermissionError),
+              patch.object(discovery.matches.api, "get_json") as get):
             with self.assertRaises(PermissionError):
-                ex.search(*self.args, True)
+                discovery.search(*self.args, True)
             get.assert_not_called()
 
     def test_bad_query_never_fetches(self):
         for opts in (["10:00", "--assets-behind", "1"], ["12:00", "--assets-behind", "0"], ["end"], ["20:00"]):
-            argv = ["match_examples.py", str(self.topic), str(DAY), "--kills-behind", "1", "--fetch", "--at", *opts]
+            argv = ["match_discovery.py", str(self.topic), str(DAY), "--kills-behind", "1", "--fetch", "--at", *opts]
             with self.subTest(opts=opts), patch.object(sys, "argv", argv), patch.object(sys, "stderr", StringIO()), \
-                    patch.object(ex.matches.api, "get_json") as get, self.assertRaises(SystemExit) as err:
-                ex.main()
+                    patch.object(discovery.matches.api, "get_json") as get, self.assertRaises(SystemExit) as err:
+                discovery.main()
             self.assertEqual(err.exception.code, 2)
             get.assert_not_called()

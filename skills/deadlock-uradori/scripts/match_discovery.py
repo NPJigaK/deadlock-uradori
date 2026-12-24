@@ -191,7 +191,7 @@ def search(topic, day, times, kills, assets, online):
         summary, first = select(rows, day, times[0], kills, assets)
         return [row["match_id"] for row in rows], dict(summary, candidate=first)
 
-    folder = topic / f"match-examples-v1-{day}"
+    folder = topic / f"match-discovery-v1-{day}"
     with matches.cache_lock(topic, folder, online):
         result = matches.record(folder, day_path(day), LIMIT, SIZE, online, read_batch)
     first = result.pop("candidate", None)
