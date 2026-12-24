@@ -66,6 +66,7 @@ class BundleTests(unittest.TestCase):
         git("archive", "--format=zip", "--output=skill.zip", tree + ":skills", self.skill.name)
         with zipfile.ZipFile(self.root / "skill.zip") as archive:
             self.assertIn("deadlock-uradori/scripts/matches.py", archive.namelist())
+            self.assertIn("deadlock-uradori/scripts/match_discovery.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/item_stats.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/deadlock_api.py", archive.namelist())
             self.assertIn("deadlock-uradori/references/item-stats.md", archive.namelist())
@@ -87,6 +88,12 @@ class BundleTests(unittest.TestCase):
         matches = standalone / "scripts" / "matches.py"
         self.assert_success(self.run_python(standalone / "scripts" / "item_stats.py", "--help"))
         self.assert_success(self.run_python(matches, "--help"))
+        finder = matches.with_name("match_discovery.py")
+        self.assert_success(self.run_python(finder, "--help"))
+        result = self.run_python(finder, self.root / "empty", "2026-01-01",
+                                 "--at", "10:00", "--kills-behind", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["error"], "offline_miss")
         # The cache must stay outside the entire skill, including its root.
         result = self.run_python(matches, standalone, "123")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)

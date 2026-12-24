@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Read public match headers into a private, resumable research topic."""
+"""Read public match headers or checked game-clock facts into a private topic."""
 
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -59,6 +60,10 @@ def reject_constant(value):
     raise ValueError("non-standard JSON number")
 
 
+def decode_json(body):
+    return json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
+
+
 def header_fields(row):
     if (type(row.get("duration_s")) is not int or row["duration_s"] < 0
             or (row.get("not_scored") is not None and type(row["not_scored"]) is not bool)
@@ -89,7 +94,7 @@ def header_fields(row):
 
 def parse(body, ids):
     """Join by ID, never by position. Reject ambiguous batches before saving."""
-    rows = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
+    rows = decode_json(body)
     if not isinstance(rows, list):
         raise ValueError("expected array")
     found, invalid = {}, set()
@@ -113,27 +118,15 @@ def save(folder, ids, body, timestamp, endpoint=None):
     return digest
 
 
-def facts(body, key, times):
-    doc = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
-    return match_state.report(doc, key, times)
-
-
-def cached(folder, wanted, times=()):
-    if times:
-        key, = wanted
-        endpoint = "https://" + api.HOST + detail_path(key)
-    else:
-        endpoint = ENDPOINT
-    limit = DETAIL_LIMIT if times else MAX_BYTES
-    hits = {}
-    invalid = expired = 0
+def snapshots(folder, endpoint, limit, max_ids, report):
+    """Verify the envelope here. Callers still check the payload against its IDs."""
     now = int(time.time())
     # glob can suppress access errors. Only an absent cache is an ordinary miss.
     try:
         with os.scandir(folder) as entries:
             paths = [folder / e.name for e in entries if e.name.endswith(".snapshot")]
     except FileNotFoundError:
-        return hits, invalid, expired
+        return
     for path in paths:
         try:
             if path.is_symlink() or not path.is_file():
@@ -143,53 +136,89 @@ def cached(folder, wanted, times=()):
             if len(data) > limit + 2048 or hashlib.sha256(data).hexdigest() != path.stem:
                 raise ValueError
             header, body = data.split(b"\n", 1)
-            meta = json.loads(header, object_pairs_hook=unique_fields, parse_constant=reject_constant)
+            meta = decode_json(header)
             ids, stamp = meta["ids"], meta["fetched_at"]
             if (meta["endpoint"] != endpoint or not isinstance(ids, list)
-                    or (times and (ids != [key] or len(body) > limit))
-                    or not 1 <= len(ids) <= BATCH or not all(map(valid_id, ids))
+                    or len(body) > limit
+                    or not 1 <= len(ids) <= max_ids or not all(map(valid_id, ids))
                     or len(set(ids)) != len(ids) or type(stamp) is not int or stamp > now):
                 raise ValueError
             if now - stamp >= MAX_AGE:
-                expired += 1
+                report["expired_snapshots"] += 1
                 continue
-            if not wanted.intersection(ids):
-                continue
-            if times:
-                rows = {key: facts(body, key, times)}
-            else:
-                rows, _ = parse(body, ids)
-            for key, row in rows.items():
-                if key in wanted and (key not in hits or stamp > hits[key]["fetched_at"]):
-                    hits[key] = dict(row, source="cache", fetched_at=stamp, snapshot=path.stem)
+            yield ids, body, stamp, path.stem
         except (ValueError, TypeError, KeyError, RecursionError):
-            invalid += 1
-    return hits, invalid, expired
+            report["invalid_snapshots"] += 1
 
 
-def state(folder, key, times, online):
-    path = detail_path(key)
+def cached(folder, wanted):
+    hits = {}
+    report = dict(invalid_snapshots=0, expired_snapshots=0)
+    for ids, body, stamp, digest in snapshots(folder, ENDPOINT, MAX_BYTES, BATCH, report):
+        if not wanted.intersection(ids):
+            continue
+        try:
+            rows, _ = parse(body, ids)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            report["invalid_snapshots"] += 1
+            continue
+        for key, row in rows.items():
+            if key in wanted and (key not in hits or stamp > hits[key]["fetched_at"]):
+                hits[key] = dict(row, source="cache", fetched_at=stamp, snapshot=digest)
+    return hits, report["invalid_snapshots"], report["expired_snapshots"]
+
+
+def record(folder, path, limit, max_ids, online, decode):
+    """Read the newest valid full response for one fixed query, or fetch it once."""
     url = "https://" + api.HOST + path
-    hits, invalid, expired = cached(folder, {key}, times)
-    report = dict(endpoint=url, requests=0, invalid_snapshots=invalid, expired_snapshots=expired)
-    if key in hits:
-        return dict(report, **hits[key])
+    report = dict(endpoint=url, requests=0, invalid_snapshots=0, expired_snapshots=0)
+
+    hit = None
+    for ids, body, stamp, digest in snapshots(folder, url, limit, max_ids, report):
+        try:
+            actual, result = decode(decode_json(body))
+            if ids != actual:
+                raise ValueError("unexpected IDs")
+        except (ValueError, TypeError, KeyError, RecursionError):
+            report["invalid_snapshots"] += 1
+            continue
+        if hit is None or stamp > hit["fetched_at"]:
+            hit = dict(result, source="cache", fetched_at=stamp, snapshot=digest)
+    if hit is not None:
+        return dict(report, **hit)
     if not online:
         return dict(report, error="offline_miss", hint="For a public match, retry with --fetch.")
     try:
         api.check_environment()
         report["requests"] = 1
-        body = api.get_json(path, DETAIL_LIMIT)
-        row = facts(body, key, times)
+        body = api.get_json(path, limit)
+        ids, result = decode(decode_json(body))
         stamp = int(time.time())
-        digest = save(folder, [key], body, stamp, url)
-        return dict(report, **row, source="api", fetched_at=stamp, snapshot=digest)
+        digest = save(folder, ids, body, stamp, url)
+        return dict(report, **result, source="api", fetched_at=stamp, snapshot=digest)
     except api.Failure as exc:
         return dict(report, error=str(exc))
-    except (ValueError, RecursionError):
+    except (ValueError, TypeError, KeyError, RecursionError):
         return dict(report, error="invalid_or_unsupported_match")
     except OSError:
         return dict(report, error="cache_write_failed")
+
+
+def state(folder, key, times, online):
+    def decode(doc):
+        return [key], match_state.report(doc, key, times)
+    return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
+
+
+def cache_lock(topic, folder, online):
+    if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
+        raise ValueError("use a private topic outside the skill without a linked cache")
+    if topic.is_file() or folder.is_file():
+        raise ValueError("topic and cache must be directories")
+    if not online:
+        return nullcontext()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return api.topic_lock(folder / ".lock", timeout=2)
 
 
 def collect(folder, ids, online=False):
@@ -259,20 +288,13 @@ def main():
     try:
         topic = args.topic.resolve()
         folder = topic / (f"match-state-v1-{args.ids[0]}" if args.at else "match-info-v1")
-        def read(online):
+        with cache_lock(topic, folder, args.fetch):
             if args.at:
-                return state(folder, args.ids[0], args.at, online)
-            return collect(folder, args.ids, online)
-        if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
-            parser.error("use a private topic outside the skill without a linked cache")
-        if topic.is_file() or folder.is_file():
-            parser.error("topic and cache must be directories")
-        if args.fetch:
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            with api.topic_lock(folder / ".lock", timeout=2):
-                report = read(True)
-        else:
-            report = read(False)
+                report = state(folder, args.ids[0], args.at, args.fetch)
+            else:
+                report = collect(folder, args.ids, args.fetch)
+    except ValueError as exc:
+        parser.error(str(exc))
     except (OSError, RuntimeError):
         parser.error("cannot access or lock the match cache")
     if args.at:

@@ -16,7 +16,7 @@ UPSTREAM_FILES = frozenset({
     "LICENSE", "_core.py", "corpus.py", "fetch.py", "frontier.py", "ingest.py", "jobs.py",
 })
 MODULES = {Path(name).stem for name in UPSTREAM_FILES if name.endswith(".py")}
-URADORI_FILES = frozenset({"deadlock_api.py", "item_stats.py", "matches.py", "match_state.py"})
+URADORI_FILES = frozenset({"deadlock_api.py", "item_stats.py", "matches.py", "match_state.py", "match_discovery.py"})
 INLINE_LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -98,8 +98,10 @@ def check_imports(path: Path, *, local=False) -> list[str]:
     unbundled = imports - sys.stdlib_module_names - MODULES
     if local:
         unbundled.discard("deadlock_api")
-        if path.name == "matches.py":
+        if path.name in {"matches.py", "match_discovery.py"}:
             unbundled.discard("match_state")
+        if path.name == "match_discovery.py":
+            unbundled.discard("matches")
     return [f"Unbundled import in {path.name}: {name}" for name in sorted(unbundled)]
 
 
