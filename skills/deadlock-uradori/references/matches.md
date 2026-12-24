@@ -5,6 +5,8 @@ For a population question, first define the sample and how the IDs were selected
 These headers cannot show who contested a rift, player ranks or the effect of giving up an objective.
 Follow the [comparison checks](search-routes.md#4-fair-comparisons) before drawing conclusions.
 
+Use a location accessible only to you and the agent. Raw responses may contain player identifiers. If a Windows sandbox cannot write a private cache, use a host with private storage or consult the public source directly. Do not grant broader permissions.
+
 ## Find one comeback example
 
 For a public example without an ID, choose and disclose a UTC start day. The sample is the 60 highest match IDs returned for **normal ranked games lasting at least 20 minutes**. Respect any narrower scope. An example cannot establish odds, cause, or replay availability.
@@ -18,7 +20,7 @@ Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), us
 - The first GET selects candidates. A second GET checks the highest qualifying ID. Omit `--fetch` for offline reuse. Keep the 24-hour snapshots in `match-discovery-v1-DATE` and `match-state-v1-ID` private. Use the same TOPIC for follow-ups.
 - Cite `endpoint` for the sample. Only `confirmed` is a verified example. Cite `detail.endpoint` beside its ID. Use `detail.through_inclusive`, label both teams and give the winner's numbers first. Report missing or conflicting metrics separately, including `sources_disagree` for a single field.
 - `none_in_sample` means all 60 are excluded. One failed condition suffices even if another metric conflicts. For `no_verified_example`, give the unresolved count. Neither conclusion covers other matches.
-- Exit 1 means the sample or detail was unavailable or the required evidence disagreed. Report the gap. Exit 2 indicates usage or storage trouble. Do not keep retrying.
+- Exit 1 means the sample or detail was unavailable, could not be saved, or disagreed on required evidence. For `detail_unavailable`, check the error or field statuses. Missing evidence does not establish disagreement. Exit 2 indicates a usage, cache access or lock error. Do not keep retrying.
 
 ## Kills and net worth at a game time
 
@@ -32,7 +34,8 @@ Read `through_inclusive` per time. Cite `endpoint`. Name the winning team. Kills
 
 - `sample_and_log` checks all players at the sample and the previous one when present. `log_between_samples` is the event count through the requested second, checked against surrounding samples. State the two times. The exact second comes from the log.
 - Report a conflict as conflicting records, a missing sample as unavailable. Never fill either from the final totals. Net worth is the sum of the players' stats at that sample only. At end, each asset value must also agree with the player's total. Do not interpolate or infer a cause. A death without a credited killer adds no kill.
-- Exit 0 means the response was read. Check field status even then. Exit 1 indicates a request, record or offline miss. Exit 2 indicates a usage or storage problem. One GET at most, no Steam fallback or replay job. Respect rate limits. The private raw snapshot in `TOPIC/match-state-v1-ID` may include player identifiers. Reuse it for 24 hours across times and keep it private.
+- A self-kill makes kill credit `unsupported` throughout the match. Report independently verified net worth when available.
+- Exit 0 means the response was read. Check field status even then. Exit 1 indicates a request, record, save or offline failure. Exit 2 indicates a usage, cache access or lock error. One GET at most, no Steam fallback or replay job. Respect rate limits. The private raw snapshot in `TOPIC/match-state-v1-ID` may include player identifiers. Reuse it for 24 hours across times and keep it private.
 
 If Python is unavailable, use authorized public metadata and the same checks where possible. State which facts you could verify.
 

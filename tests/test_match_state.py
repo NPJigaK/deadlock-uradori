@@ -99,9 +99,29 @@ class StateTests(unittest.TestCase):
             with patch.dict(self.raw["match_info"], {field: value}), self.assertRaises(ValueError):
                 self.query(900)
         event = self.ps[0]["death_details"][0]
-        for slot in (True, 1, 2, 13):
+        for slot in (True, 1.0, 2, 13):
             with patch.dict(event, killer_player_slot=slot), self.assertRaises(ValueError):
                 self.query(900)
+        self.ps[0]["death_details"].append(event)
+        with self.assertRaises(ValueError):
+            self.query(900)
+
+    def test_self_kill_preserves_only_checked_assets(self):
+        event = self.ps[0]["death_details"][0]
+        event["killer_player_slot"] = 1
+        self.ps[0]["net_worth"] += 1
+        result = report(self.raw, 12, [540, 600, 900, "end"])
+        self.assertEqual(result["deaths_without_credit"], ["2:28"])
+        before, between, later, end = result["through_inclusive"]
+        for point in result["through_inclusive"]:
+            self.assertNotIn("kills", point)
+            self.assertEqual(point["score_status"], "unsupported")
+            self.assertEqual(set(point["kd_checks"].values()), {"unsupported"})
+        for point in (before, later):
+            self.assertEqual(point["net_worth"]["winner_minus_other"], 36)
+        self.assertNotIn("net_worth", between)
+        self.assertNotIn("net_worth", end)
+        self.assertEqual(end["asset_status"], "conflict")
         self.ps[0]["death_details"].append(event)
         with self.assertRaises(ValueError):
             self.query(900)

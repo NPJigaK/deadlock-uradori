@@ -71,6 +71,7 @@ def timeline(info, match_id):
     schedule = list(samples)
     players, end, winner = info["players"], info["duration_s"], info["winning_team"]
     events = []
+    self_kill = False
     for p in players:
         victim = p["player_slot"]
         require(isinstance(p["death_details"], list))
@@ -78,8 +79,13 @@ def timeline(info, match_id):
         for death in p["death_details"]:
             t, killer = death["game_time_s"], death["killer_player_slot"]
             require(number(t) and t <= end and t not in seen)
-            require(number(killer) and (killer == 0 or killer in sides and sides[killer] != sides[victim]))
+            require(number(killer))
             seen.add(t)
+            if killer == victim:
+                # Credit is ambiguous for this match. Keep independent asset samples.
+                self_kill = True
+                continue
+            require(killer == 0 or killer in sides and sides[killer] != sides[victim])
             events.append((t, killer, victim))
 
     def consistent(row, slot):
@@ -102,7 +108,9 @@ def timeline(info, match_id):
             else:
                 uncredited.append(second)
             pos += 1
-        if len(rows) < 12 or any(r.get(k) is None for r in rows.values() for k in ("kills", "deaths")):
+        if self_kill:
+            checks[t] = "unsupported"
+        elif len(rows) < 12 or any(r.get(k) is None for r in rows.values() for k in ("kills", "deaths")):
             checks[t] = "missing"
         elif not all(consistent(r, s) for s, r in rows.items()):
             checks[t] = "conflict"
@@ -125,7 +133,9 @@ def timeline(info, match_id):
         i = bisect_left(schedule, t)
         bounds = schedule[max(0, i-1):i+1]
         result = {"time": clock(t), "kd_checks": {clock(s): checks[s] for s in bounds}}
-        if totals_missing:
+        if self_kill:
+            status = "unsupported"
+        elif totals_missing:
             status = "totals_missing"
         elif not totals_ok:
             status = "totals_conflict"
