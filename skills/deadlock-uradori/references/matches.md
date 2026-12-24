@@ -1,9 +1,24 @@
 # Public match metadata
 
-Use this optional Python 3.12+ tool when you already have public match IDs and need match times, modes, outcomes or average ranks.
+Use these optional Python 3.12+ tools in a private TOPIC outside the skill. With public IDs, check specific times or read the headers for match times, modes, outcomes or average ranks.
 For a population question, first define the sample and how the IDs were selected.
 These headers cannot show who contested a rift, player ranks or the effect of giving up an objective.
 Follow the [comparison checks](search-routes.md#4-fair-comparisons) before drawing conclusions.
+
+## Find one comeback example
+
+For a public example without an ID, choose and disclose a UTC start day. The sample is the 60 highest match IDs returned for **normal ranked games lasting at least 20 minutes**. Respect any narrower scope. An example cannot establish odds, cause, or replay availability.
+
+```bash
+python -I -B -X utf8 scripts/match_examples.py TOPIC 2026-01-01 --at 15:00 20:00 --kills-behind 5 --assets-behind 3000 --fetch
+```
+
+Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), using at least the positive kill deficit requested. Only require an asset deficit for a positive amount at a recorded minute (3, 6, 9, 12, 15). Later times are optional checks, up to 12 times in all. Never substitute a nearby time. For a different scope, use the original records if available and state the limits.
+
+- The first GET selects candidates. A second GET checks the highest qualifying ID. Omit `--fetch` for offline reuse. Keep the 24-hour snapshots in `match-examples-v1-DATE` and `match-state-v1-ID` private. Use the same TOPIC for follow-ups.
+- Cite `endpoint` for the sample. Only `confirmed` is a verified example. Cite `detail.endpoint` beside its ID. Use `detail.through_inclusive`, label both teams and give the winner's numbers first. Report missing or conflicting metrics separately, including `sources_disagree` for a single field.
+- `none_in_sample` means all 60 are excluded. One failed condition suffices even if another metric conflicts. For `no_verified_example`, give the unresolved count. Neither conclusion covers other matches.
+- Exit 1 means the sample or detail was unavailable or the required evidence disagreed. Report the gap. Exit 2 indicates usage or storage trouble. Do not keep retrying.
 
 ## Kills and net worth at a game time
 

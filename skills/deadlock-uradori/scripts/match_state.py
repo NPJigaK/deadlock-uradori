@@ -27,8 +27,8 @@ def require(ok):
         raise ValueError("unsupported match data")
 
 
-def timeline(info, match_id):
-    """Index validated events once. A score error must not turn into a zero."""
+def samples_by_slot(info, match_id):
+    """Validate the roster and stat rows independently of kill attribution."""
     end, winner = info["duration_s"], info["winning_team"]
     require(number(info["match_id"]) and info["match_id"] == match_id)
     require(number(end) and 0 < end <= 86400 and number(winner) and winner in (0, 1))
@@ -50,14 +50,30 @@ def timeline(info, match_id):
     schedule.extend(range(1200, end, 300))
     schedule.append(end)
     samples = {s: {} for s in schedule}
-    events = []
     for p in players:
         victim = p["player_slot"]
-        require(isinstance(p["stats"], list) and isinstance(p["death_details"], list))
+        require(isinstance(p["stats"], list))
         for row in p["stats"]:
             t = row["time_stamp_s"]
             require(number(t) and t in samples and victim not in samples[t])
             samples[t][victim] = row
+    return sides, samples
+
+
+def assets(rows, sides):
+    if len(rows) == 12 and all(number(r.get("net_worth")) for r in rows.values()):
+        return [sum(r["net_worth"] for s, r in rows.items() if sides[s] == team) for team in (0, 1)]
+
+
+def timeline(info, match_id):
+    """Index validated events once. A score error must not turn into a zero."""
+    sides, samples = samples_by_slot(info, match_id)
+    schedule = list(samples)
+    players, end, winner = info["players"], info["duration_s"], info["winning_team"]
+    events = []
+    for p in players:
+        victim = p["player_slot"]
+        require(isinstance(p["death_details"], list))
         seen = set()
         for death in p["death_details"]:
             t, killer = death["game_time_s"], death["killer_player_slot"]
@@ -92,9 +108,8 @@ def timeline(info, match_id):
             checks[t] = "conflict"
         else:
             checks[t] = "agrees"
-        if len(rows) == 12 and all(number(r.get("net_worth")) for r in rows.values()):
-            wealth[t] = [sum(r["net_worth"] for s, r in rows.items() if sides[s] == team)
-                         for team in (0, 1)]
+        if (values := assets(rows, sides)) is not None:
+            wealth[t] = values
 
     totals_ok = all(consistent(p, p["player_slot"]) for p in players)
     totals_missing = any(p.get(k) is None for p in players for k in ("kills", "deaths"))
