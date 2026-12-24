@@ -20,6 +20,7 @@ jobs:
         id: scan
         with:
           path: skills/deadlock-uradori
+          fail-on: critical
       - name: Require a scanned skill
         if: ${{ !steps.scan.outputs.scanned-count || steps.scan.outputs.scanned-count == '0' }}
         run: |
