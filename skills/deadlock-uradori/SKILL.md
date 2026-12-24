@@ -74,7 +74,7 @@ Keep routine answers short. Include valuable open leads.
 
 The host searches and interprets evidence. In Gear 2, use the bundled Python 3.12+ tools when available to track branches, check passages and record predictions.
 Otherwise track leads and verify sources in the host.
-For results, modes or average ranks of known public match IDs, see [match metadata](references/matches.md).
+For [public match metadata](references/matches.md), use `scripts/matches.py`. For kills or net worth at specific times, run `python -I -B scripts/matches.py TOPIC ID --at 10:00 15:00 end --fetch` with the requested times and a private TOPIC outside the skill. Report conflicts separately from missing samples. Use --fetch only for public IDs.
 
 ## Boundaries
 
