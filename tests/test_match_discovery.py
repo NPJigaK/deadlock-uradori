@@ -156,6 +156,35 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("kills", first)
         self.assertIn("net_worth", later)
 
+    def test_missing_or_unsupported_required_fields_are_not_disagreements(self):
+        for key, field in (("kills", "score_status"), ("net_worth", "asset_status")):
+            with self.subTest(key=key):
+                self.row, self.detail = sources()
+                del self.detail["players"][2]["stats"][3][key]
+                result = self.confirm()
+                self.assertEqual(result["status"], "detail_unavailable")
+                self.assertEqual(result[field], "missing")
+                if key == "net_worth":
+                    self.assertEqual(self.confirm(assets=None)["status"], "confirmed")
+        self.row, self.detail = sources()
+        self.detail["players"][0]["death_details"][0]["killer_player_slot"] = 1
+        result = self.confirm()
+        self.assertEqual(result["status"], "detail_unavailable")
+        self.assertEqual(result["score_status"], "unsupported")
+
+    def test_missing_start_time_has_its_own_reason(self):
+        del self.detail["start_time"]
+        result = self.confirm()
+        self.assertEqual(result["status"], "detail_unavailable")
+        self.assertEqual(result["error"], "invalid_start_time")
+
+    def test_first_and_follow_up_times_after_end(self):
+        past_end = self.detail["duration_s"] + 1
+        self.assertEqual(self.confirm((past_end,)), {"status": "detail_unavailable", "error": "after_end"})
+        result = self.confirm((720, past_end))
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(result["through_inclusive"][1]["status"], "after_end")
+
     def test_later_disagreement_is_local_to_metric_and_time(self):
         self.detail["players"][0]["stats"][4]["net_worth"] += 1
         self.row["players"][6]["stats_kills"][5] += 1

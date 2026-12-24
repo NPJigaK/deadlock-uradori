@@ -174,15 +174,23 @@ def confirm(info, detail, times, assets):
     left, _ = timeline(info, key)
     right, header = timeline(detail, key)
     mismatch = {"status": "sources_disagree"}
-    if (not number(detail.get("start_time")) or
-            any(info[k] != detail[k] for k in ("start_time", "duration_s", "winning_team")) or
+    if not number(detail.get("start_time")):
+        return {"status": "detail_unavailable", "error": "invalid_start_time"}
+    if (any(info[k] != detail[k] for k in ("start_time", "duration_s", "winning_team")) or
             {p["player_slot"]: p["team"] for p in info["players"]} !=
             {p["player_slot"]: p["team"] for p in detail["players"]}):
         return mismatch
     points = [reconcile(info, detail, left(t), right(t), info["duration_s"] if t == "end" else t)
               for t in times]
-    if "kills" not in points[0] or (assets is not None and "net_worth" not in points[0]):
-        return mismatch
+    first = points[0]
+    if first.get("status") == "after_end":
+        return {"status": "detail_unavailable", "error": "after_end"}
+    if "kills" not in first or (assets is not None and "net_worth" not in first):
+        reasons = {"score_status": first["score_status"]}
+        if assets is not None:
+            reasons["asset_status"] = first["asset_status"]
+        status = "sources_disagree" if "sources_disagree" in reasons.values() else "detail_unavailable"
+        return dict(status=status, **reasons)
     return dict(status="confirmed", match_id=key, winner=header["winner"], through_inclusive=points)
 
 
