@@ -1,0 +1,41 @@
+# Create a Deadlock import code
+
+Use this when the user wants a playable draft. Research the matchup first. Explain the tradeoff behind each change and distinguish the source author's choices from yours. The tool packages your plan. It cannot test interactions or establish an optimal build.
+
+## Prepare the plan
+
+For a public build, scan all groups using only hero, revision, group and item positions, IDs, names and targets. Then inspect the relevant annotations, recipes and effect properties for the candidates. Keep full API responses out of the conversation.
+
+Write a private UTF-8 JSON file outside the skill. Use English catalog names for the hero and items. Use the player's language for display text. For example, this small purchase sequence has an optional upgrade.
+
+```json
+{
+  "hero": "Venator",
+  "name": "Lane sustain",
+  "groups": [
+    {"name": "Lane", "items": ["Extra Health", {"name": "Rapid Rounds", "note": "Attack speed"}]},
+    {"name": "Sustain", "optional": true, "items": ["Fortitude"]}
+  ],
+  "routes": [["Extra Health", "Rapid Rounds"], ["Extra Health", "Rapid Rounds", "Fortitude"]]
+}
+```
+
+- Use 1–8 groups with 1–4 items each. Select each item once across the plan. Groups may have a `description`. Keep names within 48 UTF-8 bytes and notes and group descriptions within 128 each. Use single lines without markup.
+- For an adaptation, add numeric `build` (public ID) and `version` (its verified revision). Confirm the hero even when several heroes share that ID. The tool inherits **only** the target of each selected imbue. It requires one matching item row pointing to a current signature ability of that hero. Never guess a target or silently drop an item. If the source is missing, ambiguous or stale, explain the issue and offer a manual plan. A draft without imbues needs no public build.
+- Optional `client` pins the catalog version. The default is the highest supported client. Check the returned version against the user's game. Active shop entries take precedence over retired names.
+- To include ability order, supply both `"unlocks":[2,1,3,4]` (each slot once, ultimate last) and `"upgrades":[1,2,3,4,1,2,3,4,1,2,3,4]` (each slot three times). These example arrays illustrate the format. Optional `"notes":{"3":"First point in slot 3"}` annotates **upgrade step** 3.
+- For costs, give up to eight explicit `routes` of selected names in purchase order. Each starts empty. Credit held direct components once. Include intermediate upgrades explicitly. The report lists payments, consumed components and running totals. No routes means list prices only. Routes are estimates outside the code. Check slot unlocks and timing separately. Sales and repeat purchases are unsupported.
+
+## Generate and deliver
+
+Run from the skill directory with Python 3.12+. Choose a private TOPIC outside the skill. On POSIX systems, use a filesystem that supports hard links. Check access permissions on existing folders and shared drives. Omit `--fetch` for offline use.
+
+```sh
+python -I -B scripts/build.py TOPIC PLAN.json --fetch
+```
+
+Only public catalog requests and the optional public build ID go to Deadlock API. The tool keeps responses under TOPIC for reuse. Version lists and public builds expire after 15 minutes, pinned catalogs after 24 hours. For a live recheck use a fresh TOPIC.
+
+On success, attach `code_file` from TOPIC unchanged. Have the player copy its contents into a new build for that hero, review the preview and decide whether to save. A top-level `description` (up to 512 UTF-8 bytes) goes in `description_file` for separate pasting because the client can drop it on import. The code contains the draft text. Share only the requested output, never the cache.
+
+Give the purchase choices and link the returned source endpoints. Attribute inherited targets to their original group and item positions (one-based). The tool never opens the game, saves a build to an account or publishes it. Without Python or usable sources, return a manual shopping and ability plan and state which parts remain unchecked. Never invent a code.
