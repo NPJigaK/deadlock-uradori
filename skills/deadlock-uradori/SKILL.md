@@ -78,6 +78,9 @@ For a win from a kill deficit without a match ID, [find one example](references/
 
 For [public match metadata](references/matches.md), use `scripts/matches.py`. For kills or net worth at specific times, run `python -I -B scripts/matches.py TOPIC ID --at 10:00 15:00 end --fetch` with the requested times and a private TOPIC outside the skill. Report conflicts separately from missing samples. Use --fetch only for public IDs.
 
+For public build IDs, use `https://api.deadlock-api.com/v1/builds?build_id=ID&only_latest=true` (search only). Check the returned hero, ID and revision. Keep each `hero_build.details.mod_categories` group and slot, including repeats. Treat `optional=true` as choices, unset as unspecified, and annotations as author claims. Check `mods[].imbue_target_ability_id` separately.
+For shop checks, join `mods[].ability_id` to `id` in `/v1/assets/items/by-type/upgrade?client_version=V` on the same host. Use the requested game version, independent of build revision. Flag `disabled=true` or explicit `shopable=false` by group. Missing IDs remain unresolved. With only a public page, limit findings to visible evidence.
+
 ## Boundaries
 
 - Use public, authorized sources. Keep private inputs out of queries, URLs and third-party tools.
