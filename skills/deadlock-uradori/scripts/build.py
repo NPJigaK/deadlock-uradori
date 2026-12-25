@@ -4,9 +4,11 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import stat
 import sys
+import tempfile
 import time
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -97,12 +99,22 @@ def artifact(topic, prefix, data):
     path = topic / f"{prefix}-{hashlib.sha256(data).hexdigest()[:16]}.txt"
     if path.is_symlink():
         raise OSError("linked output")
-    try:
-        with path.open("xb") as out:
+    if not path.exists():
+        # Finish the private file before exposing its stable name. Only the
+        # temporary name is ever cleaned up, even if another writer wins.
+        with tempfile.NamedTemporaryFile(dir=topic, delete_on_close=False) as out:
             out.write(data)
-    except FileExistsError:
-        if read(path, len(data)) != data:
-            raise OSError("output conflict") from None
+            out.close()
+            try:
+                if os.name == "nt":
+                    os.rename(out.name, path)  # Windows rename refuses an existing destination.
+                else:
+                    os.link(out.name, path)  # POSIX rename would overwrite it.
+                return path.name
+            except FileExistsError:
+                pass
+    if read(path, len(data)) != data:
+        raise OSError("output conflict")
     return path.name
 
 
@@ -113,7 +125,8 @@ def generate(topic, plan, online, report):
         raise ValueError("use a private topic outside the skill without a linked cache")
     if not online and not folder.is_dir():
         raise api.Failure("offline_miss")
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    topic.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.mkdir(mode=0o700, exist_ok=True)
     with api.topic_lock(folder / ".lock", timeout=2):
         supported = load(folder, report, online, "/v1/assets/client-versions", 512 << 10, versions,
                          reusable=lambda versions: "client" not in plan or plan["client"] in versions)

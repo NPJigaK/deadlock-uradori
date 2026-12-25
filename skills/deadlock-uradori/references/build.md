@@ -28,7 +28,7 @@ Write a private UTF-8 JSON file outside the skill. Use English catalog names for
 
 ## Generate and deliver
 
-Run from the skill directory with Python 3.12+. Choose a private TOPIC outside the skill. Omit `--fetch` for offline use.
+Run from the skill directory with Python 3.12+. Choose a private TOPIC outside the skill. On POSIX systems, use a filesystem that supports hard links. Check access permissions on existing folders and shared drives. Omit `--fetch` for offline use.
 
 ```sh
 python -I -B scripts/build.py TOPIC PLAN.json --fetch

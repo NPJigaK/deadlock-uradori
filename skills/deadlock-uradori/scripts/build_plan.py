@@ -148,14 +148,16 @@ def prices(route, selected, classes):
                 f"purchase {i}: unknown or repeated item")
         bought.add(name.casefold())
         row = selected[name.casefold()]
-        used = []
+        used, missing = [], []
         for part in recipe(row):
             if part in held:
                 require(held[part]["item_tier"] < row["item_tier"], "invalid ingredient tier")
                 used.append(held.pop(part))
             else:
-                # A lower tier alone may or may not receive credit in the client.
-                check_missing(part, classes, held, row["item_tier"])
+                missing.append(part)
+        # Only ingredients left after direct consumption can indicate a skipped upgrade.
+        for part in missing:
+            check_missing(part, classes, held, row["item_tier"])
         pay = row["cost"] - sum(x["cost"] for x in used)
         require(pay >= 0, "inconsistent recipe prices")
         total += pay

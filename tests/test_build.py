@@ -4,7 +4,9 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
+import stat
 import sys
 import tempfile
 import unittest
@@ -76,6 +78,58 @@ class BuildTests(unittest.TestCase):
         code.write_bytes(b"unrelated")
         self.invoke(False, ok=False)
         self.assertEqual(code.read_bytes(), b"unrelated")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
+    def test_new_topic_and_both_outputs_are_owner_only(self):
+        old = os.umask(0o022)
+        try:
+            report = self.invoke()
+        finally:
+            os.umask(old)
+        self.assertEqual(stat.S_IMODE(self.topic.stat().st_mode), 0o700)
+        for key in ("code_file", "description_file"):
+            path = self.topic / report[key]
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_write_and_close_failures_leave_no_partial_output_and_can_retry(self):
+        new_temp = tempfile.NamedTemporaryFile
+        for operation in ("write", "close"):
+            with self.subTest(operation=operation):
+                folder = self.topic / operation
+                folder.mkdir(parents=True)
+
+                def interrupted(**kwargs):
+                    out = new_temp(**kwargs)
+                    write = out.write
+
+                    def fail(*args):
+                        if args:
+                            write(args[0][:1])
+                        raise OSError("disk full")
+
+                    setattr(out, operation, fail)
+                    return out
+
+                with patch.object(tempfile, "NamedTemporaryFile", interrupted), self.assertRaises(OSError):
+                    build.artifact(folder, "build", b"complete")
+                self.assertEqual(list(folder.iterdir()), [])
+                name = build.artifact(folder, "build", b"complete")
+                self.assertEqual((folder / name).read_bytes(), b"complete")
+
+    def test_concurrent_output_is_never_overwritten_or_removed(self):
+        self.topic.mkdir()
+        operation = "rename" if os.name == "nt" else "link"
+        publish = getattr(os, operation)
+
+        def race(src, dest):
+            self.assertEqual(Path(src).read_bytes(), b"draft")
+            dest.write_bytes(b"other")
+            publish(src, dest)
+
+        with patch.object(os, operation, race), self.assertRaisesRegex(OSError, "output conflict"):
+            build.artifact(self.topic, "description", b"draft")
+        remaining, = self.topic.iterdir()
+        self.assertEqual(remaining.read_bytes(), b"other")
 
     def test_same_id_on_two_heroes_refresh_changed_revision(self):
         self.plan.update(build=55, version=6)

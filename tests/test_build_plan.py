@@ -119,6 +119,19 @@ class BuildPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.resolve(dict(plan, routes=[]))
 
+    def test_direct_ingredients_take_priority_over_missing_intermediates(self):
+        plan = dict(hero="Hero", name="Draft", groups=[dict(name="Core", items=["A", "B", "Mix", "Final"])],
+                    routes=[["A", "Final"], ["A", "Mix", "Final"]])
+        for parts in (["a", "mix"], ["mix", "a"]):
+            with self.subTest(parts=parts):
+                self.items[3]["component_items"] = parts
+                _, _, info = self.resolve(plan)
+                direct, upgraded = info["purchases"]
+                self.assertEqual(direct[-1], dict(name="Final", pay=700, total=800, consumed=["A"]))
+                self.assertEqual(upgraded[-1], dict(name="Final", pay=300, total=800, consumed=["Mix"]))
+                with self.assertRaisesRegex(ValueError, "skipped intermediate"):
+                    self.resolve(dict(plan, routes=[["A", "B", "Final"]]))
+
     def test_consumed_ingredient_cannot_be_credited_again(self):
         self.items[3] = item(24, "Final", 800, "a", item_tier=2)
         route = ["A", "Mix", "Final"]
