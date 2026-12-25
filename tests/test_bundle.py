@@ -69,6 +69,8 @@ class BundleTests(unittest.TestCase):
             self.assertIn("deadlock-uradori/scripts/match_discovery.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/item_stats.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/deadlock_api.py", archive.namelist())
+            for path in ("scripts/build.py", "scripts/build_plan.py", "scripts/build_code.py", "references/build.md"):
+                self.assertIn("deadlock-uradori/" + path, archive.namelist())
             self.assertIn("deadlock-uradori/references/item-stats.md", archive.namelist())
             manifest = json.loads(archive.read("deadlock-uradori/imozuru.lock.json"))
             for name, entry in manifest["files"].items():
@@ -86,6 +88,13 @@ class BundleTests(unittest.TestCase):
                 self.assert_success(self.run_python(scripts / f"{name}.py", "--help"))
 
         matches = standalone / "scripts" / "matches.py"
+        build = matches.with_name("build.py")
+        self.assert_success(self.run_python(build, "--help"))
+        plan = self.root / "plan.json"
+        plan.write_text('{"hero":"Hero","name":"Draft","groups":[{"name":"Core","items":["A"]}]}')
+        result = self.run_python(build, self.root / "empty", plan)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["error"], "offline_miss")
         self.assert_success(self.run_python(standalone / "scripts" / "item_stats.py", "--help"))
         self.assert_success(self.run_python(matches, "--help"))
         finder = matches.with_name("match_discovery.py")

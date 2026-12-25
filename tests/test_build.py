@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Run the import-code CLI with a private topic and fixed API responses."""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/deadlock-uradori/scripts"
+sys.path.insert(0, str(SCRIPTS))
+import build
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.topic, self.file = root / "topic", root / "plan.json"
+        self.plan = dict(hero="Hero", name="Private", description="手順", client=10,
+                         groups=[dict(name="Core", items=["A"])])
+        hero = dict(id=1, name="Hero", player_selectable=True, disabled=False, development_state="release",
+                    items={f"signature{i}": f"s{i}" for i in range(1, 5)})
+        self.item = dict(id=20, type="upgrade", class_name="u", name="A", shopable=True,
+                         item_tier=1, cost=100, is_active_item=False)
+        skills = [dict(id=i + 10, name="Spell", class_name=f"s{i}", type="ability", hero=1, heroes=[1],
+                       ability_type="ultimate" if i == 4 else "signature") for i in range(1, 5)]
+        self.versions = "/v1/assets/client-versions"
+        self.heroes = "/v1/assets/heroes?client_version=10&language=english"
+        self.items = "/v1/assets/items?client_version=10&language=english"
+        self.key = "/v1/builds?build_id=55&only_latest=true"
+        self.public = dict(hero_build_id=55, hero_id=1, version=6, author_account_id=777,
+                           details={"mod_categories": [{"mods": [dict(ability_id=20, imbue_target_ability_id=11)]}]})
+        self.data = {self.versions: [10], self.heroes: [hero], self.items: skills + [self.item],
+                     self.key: [{"hero_build": dict(self.public, hero_id=2, version=9)},
+                                {"hero_build": self.public}]}
+        self.calls = []
+
+        def get(path, limit):
+            self.calls.append(path)
+            return json.dumps(self.data[path]).encode()
+
+        mock = patch.object(build.api, "get_json", side_effect=get)
+        self.get = mock.start()
+        self.addCleanup(mock.stop)
+
+    def invoke(self, fetch=True, *, ok=True, content=None):
+        self.calls.clear()
+        self.file.write_text(content if content is not None else json.dumps(self.plan), encoding="utf-8")
+        argv = ["build", str(self.topic), str(self.file)] + (["--fetch"] if fetch else [])
+        output = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            result = build.main()
+        self.assertEqual(result, 0 if ok else 1, output.getvalue())
+        self.assertNotIn("Private", output.getvalue())
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["requests"], len(self.calls))
+        if not ok:
+            self.assertNotIn("code_file", report)
+        return report
+
+    def test_offline_first_fetch_reuse_and_conflict(self):
+        self.assertEqual(self.invoke(False, ok=False)["error"], "offline_miss")
+        self.assertFalse(self.topic.exists())
+        report = self.invoke()
+        self.assertEqual(self.calls, [self.versions, self.heroes, self.items])
+        code = self.topic / report["code_file"]
+        self.assertTrue(code.read_bytes().startswith(b"KLUv"))
+        self.assertEqual((self.topic / report["description_file"]).read_text(encoding="utf-8"), "手順")
+        self.assertEqual(self.invoke(False)["code_file"], code.name)
+        self.assertEqual(self.calls, [])
+        code.write_bytes(b"unrelated")
+        self.invoke(False, ok=False)
+        self.assertEqual(code.read_bytes(), b"unrelated")
+
+    def test_same_id_on_two_heroes_refresh_changed_revision(self):
+        self.plan.update(build=55, version=6)
+        self.item["imbue"] = "imbue_active"
+        report = self.invoke()
+        self.assertEqual(self.calls, [self.versions, self.heroes, self.key, self.items])
+        self.assertEqual(report["imbues"]["A"]["ability_id"], 11)
+        self.assertEqual(report["version"], 6)
+        self.plan["version"] = self.public["version"] = 7
+        self.invoke(False, ok=False)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.invoke()["version"], 7)
+        self.assertEqual(self.calls, [self.key])
+        self.plan["version"] = 8
+        self.assertIn("revision", self.invoke(ok=False)["error"])
+        self.assertEqual(self.calls, [self.key])
+
+    def test_ambiguous_hero_or_wrong_public_id(self):
+        self.plan.update(build=55, version=6)
+        self.data[self.key][0]["hero_build"]["hero_id"] = 1
+        self.assertIn("one public build", self.invoke(ok=False)["error"])
+        self.plan["version"] = 8
+        self.public["hero_build_id"] = 99
+        self.assertEqual(self.invoke(ok=False)["error"], "invalid_public_data")
+        self.assertFalse(list(self.topic.glob("*.txt")))
+
+    def test_snapshot_corruption_expiry_and_version_refresh(self):
+        self.invoke()
+        path = next(p for p in (self.topic / "build-v1").glob("*.snapshot") if self.items.encode() in p.read_bytes())
+        path.write_bytes(path.read_bytes() + b" ")
+        self.invoke(False, ok=False)
+        self.invoke()
+        self.assertEqual(self.calls, [self.items])
+        self.plan["client"] = 11
+        self.invoke(ok=False)
+        self.assertEqual(self.calls, [self.versions])
+        self.plan["client"] = 10
+        with patch.object(build.time, "time", return_value=build.time.time() + 901):
+            self.invoke()
+            self.assertEqual(self.calls, [self.versions])
+
+    def test_do_not_follow_linked_cache_or_output(self):
+        self.topic.mkdir()
+        other = self.file.parent / "outside"
+        other.mkdir()
+        cache = self.topic / "build-v1"
+        try:
+            cache.symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlink creation is unavailable")
+        self.invoke(ok=False)
+        self.assertFalse(self.calls)
+        self.assertFalse(list(other.iterdir()))
+        cache.unlink()
+        code = self.topic / self.invoke()["code_file"]
+        code.unlink()
+        code.symlink_to(other / "unrelated")
+        self.invoke(False, ok=False)
+        self.assertFalse(list(other.iterdir()))
+
+    def test_private_plan_and_io_failures(self):
+        for content in ('{"hero":1,"hero":2}', '{"client":NaN}', 'x' * 65537, json.dumps(self.plan | {"url": "x"})):
+            self.invoke(ok=False, content=content)
+            self.assertFalse(self.calls)
+        self.topic = build.api.SKILL
+        self.invoke(ok=False)
+        self.assertFalse(self.calls)
+        self.topic = self.file.parent / "other"
+
+        def timeout(path, limit):
+            self.calls.append(path)
+            raise build.api.Failure("timeout")
+
+        self.get.side_effect = timeout
+        self.assertEqual(self.invoke(ok=False)["error"], "timeout")
+        self.assertFalse(list(self.topic.glob("*.txt")))
+
+
+if __name__ == "__main__":
+    unittest.main()
