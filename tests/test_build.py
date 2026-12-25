@@ -50,10 +50,11 @@ class BuildTests(unittest.TestCase):
         self.get = mock.start()
         self.addCleanup(mock.stop)
 
-    def invoke(self, fetch=True, *, ok=True, content=None):
+    def invoke(self, fetch=True, *, ok=True, content=None, inspect=None):
         self.calls.clear()
         self.file.write_text(content if content is not None else json.dumps(self.plan), encoding="utf-8")
-        argv = ["build", str(self.topic), str(self.file)] + (["--fetch"] if fetch else [])
+        request = [str(self.file)] if inspect is None else ["--imbues", inspect]
+        argv = ["build", str(self.topic), *request] + (["--fetch"] if fetch else [])
         output = io.StringIO()
         with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
             result = build.main()
@@ -64,6 +65,55 @@ class BuildTests(unittest.TestCase):
         if not ok:
             self.assertNotIn("code_file", report)
         return report
+
+    def test_inspect_then_generate_from_the_same_three_catalogs(self):
+        bonus = dict(value="18", postfix="%", provided_property_type="MODIFIER_VALUE_COOLDOWN_REDUCTION_PERCENTAGE")
+        self.item.update(id=380806748, name="Compress Cooldown", activation="passive", imbue="imbue_modifier_value",
+                         properties={"CooldownReduction": bonus})
+        field = dict(value="12", postfix="s", scale_function=dict(
+            class_name="scale_function_single_stat", specific_stat_scale_type="ETechCooldown"))
+        skills = self.data[self.items]
+        skills[1].update(description={"desc": "<b>Two</b> tools"},
+                         properties={"AbilityCooldown": dict(field, label="Cooldown", street_brawl_value="8"),
+                                     "AbilityCooldownBetweenCharge": dict(value="7", postfix="s")})
+        skills[2]["properties"] = {"AbilityCooldown": dict(field, conditional=True)}
+        self.assertEqual(self.invoke(False, inspect="Hero", ok=False)["error"], "offline_miss")
+        result = self.invoke(inspect="Hero", content="not a plan")
+        self.assertEqual(self.calls, [self.versions, self.heroes, self.items])
+        self.assertNotIn("code_file", result)
+        self.assertFalse(list(self.topic.glob("*.txt")))
+        self.assertEqual(result["items"], {"Compress Cooldown": dict(cost=100, percent={"CooldownReduction": 18})})
+        first, second, third, last = result["signatures"]
+        self.assertFalse(first["options"] or third["options"] or last["options"])
+        self.assertEqual(result["mode"], "standard")
+        option = dict(item="Compress Cooldown", base=12, unit="s", label="Cooldown")
+        self.assertEqual(second, dict(slot=2, ability_id=12, ability="Spell", description="Two tools",
+                                      options={"AbilityCooldown": option}, other_fields={"AbilityCooldownBetweenCharge": "7s"}))
+        prop, option = next(iter(second["options"].items()))
+        spec = dict(name=option["item"], slot=second["slot"], property=prop)
+        self.plan["client"] = result["client"]
+        self.plan["groups"][0]["items"] = [spec]
+        spec["slot"] = 3
+        self.invoke(False, ok=False)
+        self.assertFalse(list(self.topic.glob("*.txt")))
+        spec["slot"] = 2
+        created = self.invoke(False)
+        self.assertEqual(self.calls, [])
+        self.assertTrue((self.topic / created["code_file"]).is_file())
+        self.assertEqual(created["imbues"][spec["name"]]["ability_id"], second["ability_id"])
+
+    def test_reject_invalid_proposals_before_fetch(self):
+        self.invoke(inspect=" ", ok=False)
+        self.assertEqual(self.calls, [])
+        spec = dict(name="Compress Cooldown", slot=1, property="AbilityCooldown")
+        self.plan["groups"][0]["items"] = [dict(spec, slot=True)]
+        self.invoke(ok=False)
+        self.assertEqual(self.calls, [])
+        self.plan.update(build=55, version=6)
+        self.plan["groups"][0]["items"] = [spec]
+        self.invoke(ok=False)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.topic.exists())
 
     def test_offline_first_fetch_reuse_and_conflict(self):
         self.assertEqual(self.invoke(False, ok=False)["error"], "offline_miss")
