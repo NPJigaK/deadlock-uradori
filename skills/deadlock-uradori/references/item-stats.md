@@ -23,7 +23,8 @@ Use this for the same snapshot. Live data can change even for past dates. Cite t
 ## Interpret
 
 - Exit 0 returns the selected rows. Without checks this is extraction only. Copy values with their units, hero, window and item IDs. Cite the returned URL and date.
-- Exit 1 lists mismatches with expected values. Correct the claim before use. Exit 2 means the scope, source or selection could not be verified. Missing rows are unknown.
+- With checks, exit 0 means the values and units match the standard display. Exit 1 means a mismatch. Neither settles accuracy at another precision. Exit 2 means unverified. Missing rows are unknown.
+- For WPA precision or differences, use the original decimals in the verified response and round only the final result. For inputs over 12 decimal places, omit that check and verify the original directly.
 - `wpa`, `wpa_low` and `wpa_high` use percentage points (`pt`, three decimal places). This experimental comparison is against other purchases at similar game time and estimated win probability for the same hero and item tier. Never infer a direct two-item test, purchase order or a causal effect. The hero filter still applies when `hero_wpa_raw` is null.
 - `win_rate` is 100 × wins / matches (`%`). `avg_buy_time_s` uses seconds (`s`). Both use two decimal places. Rounding is nearest, ties away from zero. Counts use their field names as units (`purchases`, `matches`, `wins`, `losses`). Never substitute one denominator for another.
 
