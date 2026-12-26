@@ -66,7 +66,7 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn("code_file", report)
         return report
 
-    def test_inspect_then_generate_from_the_same_three_catalogs(self):
+    def add_cooldown_modifier(self):
         bonus = dict(value="18", postfix="%", provided_property_type="MODIFIER_VALUE_COOLDOWN_REDUCTION_PERCENTAGE")
         self.item.update(id=380806748, name="Compress Cooldown", activation="passive", imbue="imbue_modifier_value",
                          properties={"CooldownReduction": bonus})
@@ -77,6 +77,9 @@ class BuildTests(unittest.TestCase):
                          properties={"AbilityCooldown": dict(field, label="Cooldown", street_brawl_value="8"),
                                      "AbilityCooldownBetweenCharge": dict(value="7", postfix="s")})
         skills[2]["properties"] = {"AbilityCooldown": dict(field, conditional=True)}
+
+    def test_inspect_then_generate_from_the_same_three_catalogs(self):
+        self.add_cooldown_modifier()
         self.assertEqual(self.invoke(False, inspect="Hero", ok=False)["error"], "offline_miss")
         result = self.invoke(inspect="Hero", content="not a plan")
         self.assertEqual(self.calls, [self.versions, self.heroes, self.items])
@@ -97,9 +100,15 @@ class BuildTests(unittest.TestCase):
         self.invoke(False, ok=False)
         self.assertFalse(list(self.topic.glob("*.txt")))
         spec["slot"] = 2
+        spec["note"] = "manual"
+        self.invoke(False, ok=False)
+        self.assertFalse(list(self.topic.glob("*.txt")))
+        del spec["note"]
         created = self.invoke(False)
         self.assertEqual(self.calls, [])
-        self.assertTrue((self.topic / created["code_file"]).is_file())
+        groups = [dict(name="Core", items=[dict(id=self.item["id"], target=12, note="→ 2")])]
+        expected = build.build_code.encode(1, self.plan["name"], groups, [11, 12, 13, 14])
+        self.assertEqual((self.topic / created["code_file"]).read_bytes(), expected.encode("ascii"))
         self.assertEqual(created["imbues"][spec["name"]]["ability_id"], second["ability_id"])
 
     def test_reject_invalid_proposals_before_fetch(self):
@@ -110,10 +119,58 @@ class BuildTests(unittest.TestCase):
         self.invoke(ok=False)
         self.assertEqual(self.calls, [])
         self.plan.update(build=55, version=6)
-        self.plan["groups"][0]["items"] = [spec]
-        self.invoke(ok=False)
-        self.assertEqual(self.calls, [])
+        for incomplete in (dict(name=spec["name"], slot=1), dict(name=spec["name"], property=spec["property"])):
+            self.plan["groups"][0]["items"] = [incomplete]
+            self.invoke(ok=False)
+            self.assertEqual(self.calls, [])
         self.assertFalse(self.topic.exists())
+
+    def test_public_retarget_and_inheritance_use_the_same_cached_catalogs(self):
+        self.add_cooldown_modifier()
+        skills = self.data[self.items]
+        skills[0]["properties"] = skills[1]["properties"]
+        skills[0]["name"], skills[1]["name"] = "First", "Second"
+        self.data[self.items].extend([
+            dict(self.item, id=21, name="Active", class_name="active", imbue="imbue_active",
+                 is_active_item=True, activation="active"),
+            dict(self.item, id=22, name="Ordinary", class_name="ordinary", imbue=None),
+        ])
+        self.public["details"]["mod_categories"] = [
+            dict(mods=[dict(ability_id=21, imbue_target_ability_id=14)]),
+            dict(mods=[dict(ability_id=22), dict(ability_id=self.item["id"], imbue_target_ability_id=11)]),
+        ]
+        self.plan.update(build=55, version=6)
+        spec = dict(name=self.item["name"], slot=2, property="AbilityCooldown")
+        ordinary = dict(name="Ordinary", note="Buy first")
+        group = self.plan["groups"][0]
+        for invalid, active in (
+            (dict(spec, slot=1), "Active"),
+            (dict(spec, slot=3), "Active"),
+            (dict(spec, property="AbilityCooldownBetweenCharge"), "Active"),
+            (dict(spec, note="manual"), "Active"),
+            (spec, dict(name="Active", note="manual")),
+        ):
+            with self.subTest(invalid=invalid, active=active):
+                group["items"] = [invalid, active, ordinary]
+                self.invoke(ok=False)
+                self.assertFalse(list(self.topic.glob("*.txt")))
+        self.assertEqual([call.args[0] for call in self.get.call_args_list],
+                         [self.versions, self.heroes, self.key, self.items])
+        group["items"] = [spec, "Active", ordinary]
+        report = self.invoke()
+        self.assertEqual(self.calls, [])
+        self.assertEqual(report["imbues"], {
+            self.item["name"]: dict(slot=2, ability="Second", ability_id=12, basis="proposed",
+                                    property="AbilityCooldown", base=12, unit="s", modifiers={"CooldownReduction": 18},
+                                    original=dict(slot=1, ability="First", ability_id=11, group=2, item=2)),
+            "Active": dict(slot=4, ability="Spell", ability_id=14, group=1, item=1),
+        })
+        groups = [dict(name="Core", items=[dict(id=self.item["id"], target=12, note="→ 2"),
+                                           dict(id=21, target=14, note="→ 4"), dict(id=22, note="Buy first")])]
+        expected = build.build_code.encode(1, self.plan["name"], groups, [11, 12, 13, 14])
+        self.assertEqual((self.topic / report["code_file"]).read_bytes(), expected.encode("ascii"))
+        self.assertEqual(self.invoke(False), report)
+        self.assertEqual(self.calls, [])
 
     def test_offline_first_fetch_reuse_and_conflict(self):
         self.assertEqual(self.invoke(False, ok=False)["error"], "offline_miss")
