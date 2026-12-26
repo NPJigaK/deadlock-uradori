@@ -43,4 +43,8 @@ On success, attach `code_file` from TOPIC unchanged. Have the player copy its co
 
 Explain targets from this run's `imbues` only. Each entry's `slot` and `ability` are the final recommendation. If `original` is present, show the original → final change. Cite the public `group` and `item` (one-based) on the original or inherited entry. Never transfer a component's target to its upgrade. Check the explanation against the requested changes before attaching the code.
 
-Give purchase choices and link the returned source endpoints. The tool never opens the game, saves a build to an account or publishes it. Without Python or usable sources, offer a manual plan and state which parts remain unchecked. Never invent a code.
+Give the purchase guide **in chat** from `purchases`. “Include a guide” or “for later” alone means inline, even for long routes. Match route numbers to the player's goals. All routes share the plan's `unlocks` and `upgrades`.
+
+Only create a file for the guide if the player explicitly requests a separate document or download and you can deliver it. Add `--guide-file ja` or `--guide-file en` to the plan command with explicit `routes`. The UTF-8 text uses English catalog names. Attach `guide_file` from that successful run only. Different routes can share a code. Files remain in TOPIC even without a download.
+
+Link the returned source endpoints. The tool never opens the game, saves a build to an account or publishes it. Without Python or usable sources, offer a manual plan and state which parts remain unchecked. Never invent a code.
