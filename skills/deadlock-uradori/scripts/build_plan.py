@@ -119,6 +119,8 @@ MODIFIERS = {
     "Compress Cooldown": (380806748, {"CooldownReduction": "COOLDOWN_REDUCTION_PERCENTAGE"}),
     "Duration Extender": (2951612397, {"BonusAbilityDurationPercent": "BONUS_ABILITY_DURATION_PERCENTAGE"}),
 }
+MODIFIER_IDS = {key for key, _ in MODIFIERS.values()}
+MODIFIER_NAMES = {name.casefold() for name in MODIFIERS}
 
 
 def amount(row, unit):
@@ -197,7 +199,6 @@ def public_target(item, refs, skills):
     kind = item.get("imbue")
     positions = refs.get(item["id"], [])
     if kind is None:
-        require(item["name"] not in MODIFIERS, "missing modifier imbue type")
         require(all(a is None or (type(a) is int and a == 0) for _, _, a in positions),
                 "public target on an ordinary item")
         return None
@@ -211,11 +212,14 @@ def public_target(item, refs, skills):
 
 
 def target(item, refs, skills, spec):
+    # An incomplete catalog must not turn a known modifier into an ordinary purchase.
+    if item.get("imbue") is None:
+        require(item["id"] not in MODIFIER_IDS and item["name"].casefold() not in MODIFIER_NAMES,
+                "missing modifier imbue type")
     # Validate the original even when replacing it. Never fall back to it on a bad request.
     original = public_target(item, refs, skills) if refs is not None else None
     if "slot" not in spec:
-        require(refs is not None or (item.get("imbue") is None and item["name"] not in MODIFIERS),
-                "new imbue needs slot and property or a public source")
+        require(refs is not None or item.get("imbue") is None, "new imbue needs slot and property or a public source")
         return original
 
     slot, field = spec["slot"], spec["property"]

@@ -319,6 +319,21 @@ class ProposedImbueTests(PlanTestCase):
                 with self.subTest(spec=spec, src=src), self.assertRaisesRegex(ValueError, "missing modifier"):
                     self.resolve(dict(self.draft(spec), build=2, version=3), src)
 
+    def test_missing_imbue_type_is_detected_by_id_or_case_insensitive_name(self):
+        del self.cooldown["imbue"]
+        for key, name in ((380806748, "Compress cooldown"), (380806748, "Renamed"),
+                          (33, "Compress cooldown")):
+            self.cooldown.update(id=key, name=name)
+            plan = self.draft(name.title())
+            for src in (None, source(), source(dict(ability_id=key)),
+                        source(dict(ability_id=key, imbue_target_ability_id=0))):
+                with self.subTest(key=key, name=name, src=src), self.assertRaisesRegex(
+                        ValueError, "group 1, item 1: missing modifier imbue type"):
+                    if src is None:
+                        self.resolve(plan)
+                    else:
+                        self.resolve(dict(plan, build=2, version=3), src)
+
     def test_rejects_wrong_item_or_effect_and_unsupported_scaling(self):
         for name in ("A", "Echo", "Duration Extender", "Mystic Expansion"):
             with self.subTest(name=name), self.assertRaises(ValueError):
