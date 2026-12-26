@@ -182,6 +182,31 @@ class BuildTests(unittest.TestCase):
         self.invoke(guide="en", inspect="Hero", ok=False)
         self.assertFalse(self.calls)
 
+    def test_invalid_routes_fail_before_cache_or_fetch_with_or_without_guide(self):
+        self.plan["groups"][0]["items"] = ["A", {"name": "B"}]
+        invalid = ([], "A", [["A"]] * 9, [[]], ["A"], [["A"], []], [[None]],
+                   [["unknown"]], [["A", "a"]], [["A", "B", "A"]])
+        for routes in invalid:
+            self.plan["routes"] = routes
+            for guide in (None, "en"):
+                with self.subTest(routes=routes, guide=guide):
+                    online = self.invoke(guide=guide, ok=False)
+                    self.assertEqual(online["sources"], [])
+                    self.assertFalse(self.calls)
+                    self.assertEqual(self.invoke(False, guide=guide, ok=False), online)
+                    self.assertFalse(self.topic.exists())
+
+    def test_list_prices_without_routes_and_eight_independent_routes(self):
+        self.plan["groups"][0]["items"] = [{"name": "a"}]
+        report = self.invoke()
+        self.assertEqual(report["list_prices"], {"A": 100})
+        self.assertEqual(report["purchases"], [])
+        self.assertNotIn("guide_file", report)
+        self.plan["routes"] = [["A"], ["a"]] * 4
+        guided = self.invoke(False, guide="ja")
+        self.assertEqual(guided["purchases"], [[dict(name="A", pay=100, total=100)]] * 8)
+        self.assertEqual(guided["code_file"], report["code_file"])
+
     def test_guide_is_opt_in_and_tracks_payments_and_order_independently_of_code(self):
         self.data[self.items].extend([
             dict(self.item, id=21, name="B", class_name="b"),
