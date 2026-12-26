@@ -27,7 +27,7 @@ Write a private UTF-8 JSON file outside the skill. Use English catalog names for
 - Use standard-mode values only. Check labels and `other_fields` before explaining a choice. Distinguish reach from radius and cooldown from charge recovery. Never infer a fuse or banner lifetime from `AbilityDuration` when `FuseTime` or `FlagDuration` is separate. Check full effects or upgrades if needed. Options show catalog scaling, not proof of in-game eligibility or an observed effect. If the goal is unclear, unsupported or requires a new or changed triggered target, offer a manual alternative. Never silently substitute another stat.
 - Optional `client` pins the catalog version. The default is the highest supported client. Check the returned version against the user's game. Active shop entries take precedence over retired names.
 - To include ability order, supply both `"unlocks":[2,1,3,4]` (each slot once, ultimate last) and `"upgrades":[1,2,3,4,1,2,3,4,1,2,3,4]` (each slot three times). These example arrays illustrate the format. Optional `"notes":{"3":"First point in slot 3"}` annotates **upgrade step** 3.
-- For costs, give up to eight explicit `routes` of selected names in purchase order. Each starts empty. Credit held direct components once. Include intermediate upgrades explicitly. The report lists payments, consumed components and running totals. No routes means list prices only. Routes are estimates outside the code. Check slot unlocks and timing separately. Sales and repeat purchases are unsupported.
+- For a purchase guide (including chat) or route costs, supply 1–8 nonempty `routes` of selected names in purchase order. Each starts empty. Include intermediate upgrades explicitly. Held direct components count once. Routes are estimates outside the code. Check slot unlocks and timing separately. Sales and repeat purchases are unsupported.
 
 ## Generate and deliver
 
@@ -43,4 +43,10 @@ On success, attach `code_file` from TOPIC unchanged. Have the player copy its co
 
 Explain targets from this run's `imbues` only. Each entry's `slot` and `ability` are the final recommendation. If `original` is present, show the original → final change. Cite the public `group` and `item` (one-based) on the original or inherited entry. Never transfer a component's target to its upgrade. Check the explanation against the requested changes before attaching the code.
 
-Give purchase choices and link the returned source endpoints. The tool never opens the game, saves a build to an account or publishes it. Without Python or usable sources, offer a manual plan and state which parts remain unchecked. Never invent a code.
+If `purchases` is empty, quote only individual `list_prices`. Never infer purchase order, upgrade payments or totals from the groups. For a guide, rerun with explicit routes.
+
+Otherwise, give the guide **in chat** from the payments, consumed components and running totals in `purchases`. “Include a guide” or “for later” alone means inline, even for long routes. Match route numbers to the player's goals. All routes share the plan's `unlocks` and `upgrades`.
+
+Only create a file for the guide if the player explicitly requests a separate document or download and you can deliver it. Add `--guide-file ja` or `--guide-file en` to the plan command with explicit `routes`. The UTF-8 text uses English catalog names. Attach `guide_file` from that successful run only. Different routes can share a code. Files remain in TOPIC even without a download.
+
+Link the returned source endpoints. The tool never opens the game, saves a build to an account or publishes it. Without Python or usable sources, offer a manual plan and state which parts remain unchecked. Never invent a code.

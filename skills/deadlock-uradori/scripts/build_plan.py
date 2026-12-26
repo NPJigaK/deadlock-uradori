@@ -14,6 +14,23 @@ def positive(value):
     return type(value) is int and 0 < value < 0xffffffff
 
 
+def purchase_routes(plan):
+    if "routes" not in plan:
+        return []
+    routes = plan["routes"]
+    require(isinstance(routes, list) and 1 <= len(routes) <= 8, "specify one to eight routes")
+    return routes
+
+
+def validate_route(route, selected):
+    require(isinstance(route, list) and 1 <= len(route) <= len(selected), "invalid purchase route")
+    remaining = set(selected)
+    for i, name in enumerate(route, 1):
+        require(isinstance(name, str) and name.casefold() in remaining,
+                f"purchase {i}: unknown or repeated item")
+        remaining.remove(name.casefold())
+
+
 def validate(plan):
     required = {"hero", "name", "groups"}
     optional = {"client", "build", "version", "description", "unlocks", "upgrades", "notes", "routes"}
@@ -29,6 +46,7 @@ def validate(plan):
             and not set(text).intersection("<>"), "invalid separate description")
     groups = plan["groups"]
     require(isinstance(groups, list) and 1 <= len(groups) <= 8, "expected 1 to 8 groups")
+    selected = set()
     for i, group in enumerate(groups, 1):
         require(isinstance(group, dict) and {"name", "items"} <= group.keys()
                 <= {"name", "description", "optional", "items"}
@@ -46,6 +64,9 @@ def validate(plan):
                             f"group {i}, item {j}: use slot (1-4) and property together")
                 spec = spec["name"]
             require(isinstance(spec, str) and spec.strip(), f"group {i}, item {j}: expected item name")
+            selected.add(spec.casefold())
+    for route in purchase_routes(plan):
+        validate_route(route, selected)
 
 
 def catalog(doc):
@@ -254,13 +275,10 @@ def check_missing(part, classes, held, tier):
 
 def prices(route, selected, classes):
     """Start empty each time. Never spend an ingredient twice or price a skipped tier."""
-    require(isinstance(route, list) and 1 <= len(route) <= len(selected), "invalid purchase route")
-    held, bought, steps = {}, set(), []
+    validate_route(route, selected)
+    held, steps = {}, []
     total = 0
     for i, name in enumerate(route, 1):
-        require(isinstance(name, str) and name.casefold() in selected and name.casefold() not in bought,
-                f"purchase {i}: unknown or repeated item")
-        bought.add(name.casefold())
         row = selected[name.casefold()]
         used, missing = [], []
         for part in recipe(row):
@@ -393,9 +411,6 @@ def resolve(plan, hero, items, source=None):
             mods.append(mod)
         groups.append(dict(group, items=mods))
 
-    routes = plan.get("routes", [])
-    require(isinstance(routes, list) and (routes or "routes" not in plan) and len(routes) <= 8,
-            "specify one to eight routes")
-    costs = [prices(route, selected, classes) for route in routes]
+    costs = [prices(route, selected, classes) for route in purchase_routes(plan)]
     return groups, [x["id"] for x in skills], dict(
         list_prices={x["name"]: x["cost"] for x in selected.values()}, purchases=costs, imbues=targets)

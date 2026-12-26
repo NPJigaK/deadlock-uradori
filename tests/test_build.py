@@ -50,11 +50,13 @@ class BuildTests(unittest.TestCase):
         self.get = mock.start()
         self.addCleanup(mock.stop)
 
-    def invoke(self, fetch=True, *, ok=True, content=None, inspect=None):
+    def invoke(self, fetch=True, *, ok=True, content=None, inspect=None, guide=None):
         self.calls.clear()
         self.file.write_text(content if content is not None else json.dumps(self.plan), encoding="utf-8")
         request = [str(self.file)] if inspect is None else ["--imbues", inspect]
         argv = ["build", str(self.topic), *request] + (["--fetch"] if fetch else [])
+        if guide is not None:
+            argv.extend(["--guide-file", guide])
         output = io.StringIO()
         with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
             result = build.main()
@@ -64,6 +66,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(report["requests"], len(self.calls))
         if not ok:
             self.assertNotIn("code_file", report)
+            self.assertNotIn("guide_file", report)
         return report
 
     def add_cooldown_modifier(self):
@@ -171,6 +174,125 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((self.topic / report["code_file"]).read_bytes(), expected.encode("ascii"))
         self.assertEqual(self.invoke(False), report)
         self.assertEqual(self.calls, [])
+
+    def test_guide_requires_routes_and_a_plan_before_fetch(self):
+        self.invoke(guide="ja", ok=False)
+        self.assertFalse(self.calls)
+        self.plan["routes"] = [["A"]]
+        self.invoke(guide="en", inspect="Hero", ok=False)
+        self.assertFalse(self.calls)
+
+    def test_invalid_routes_fail_before_cache_or_fetch_with_or_without_guide(self):
+        self.plan["groups"][0]["items"] = ["A", {"name": "B"}]
+        invalid = ([], "A", [["A"]] * 9, [[]], ["A"], [["A"], []], [[None]],
+                   [["unknown"]], [["A", "a"]], [["A", "B", "A"]])
+        for routes in invalid:
+            self.plan["routes"] = routes
+            for guide in (None, "en"):
+                with self.subTest(routes=routes, guide=guide):
+                    online = self.invoke(guide=guide, ok=False)
+                    self.assertEqual(online["sources"], [])
+                    self.assertFalse(self.calls)
+                    self.assertEqual(self.invoke(False, guide=guide, ok=False), online)
+                    self.assertFalse(self.topic.exists())
+
+    def test_list_prices_without_routes_and_eight_independent_routes(self):
+        self.plan["groups"][0]["items"] = [{"name": "a"}]
+        report = self.invoke()
+        self.assertEqual(report["list_prices"], {"A": 100})
+        self.assertEqual(report["purchases"], [])
+        self.assertNotIn("guide_file", report)
+        self.plan["routes"] = [["A"], ["a"]] * 4
+        guided = self.invoke(False, guide="ja")
+        self.assertEqual(guided["purchases"], [[dict(name="A", pay=100, total=100)]] * 8)
+        self.assertEqual(guided["code_file"], report["code_file"])
+
+    def test_guide_is_opt_in_and_tracks_payments_and_order_independently_of_code(self):
+        self.data[self.items].extend([
+            dict(self.item, id=21, name="B", class_name="b"),
+            dict(self.item, id=22, name="Mix", class_name="mix", item_tier=2, cost=1500,
+                 component_items=["u", "b"]),
+        ])
+        self.plan["groups"][0]["items"] = ["A", "B", "Mix"]
+        self.plan["routes"] = [["A", "B", "Mix"], ["Mix"]]
+        normal = self.invoke()
+        self.assertEqual(self.calls, [self.versions, self.heroes, self.items])
+        self.assertNotIn("guide_file", normal)
+        self.assertEqual({p.name for p in self.topic.glob("*.txt")},
+                         {normal["code_file"], normal["description_file"]})
+        code = self.topic / normal["code_file"]
+        original = code.read_bytes()
+        cached = self.invoke(False)
+        self.assertEqual(cached["purchases"][-1], [dict(name="Mix", pay=1500, total=1500)])
+        guides = {}
+        for language, title, uses in (("ja", "購入ガイド", "消費"), ("en", "Purchase guide", "Uses")):
+            with self.subTest(language=language):
+                report = self.invoke(False, guide=language)
+                self.assertEqual(report, cached | {"guide_file": report["guide_file"]})
+                guides[language] = report["guide_file"]
+                path = self.topic / report["guide_file"]
+                lines = path.read_text(encoding="utf-8").splitlines()
+                self.assertIn(title, lines[0])
+                self.assertIn(code.name, lines[1])
+                self.assertIn("03  Mix  +1,300 / 1,500", lines)
+                self.assertIn(f"    {uses}  A + B", lines)
+                self.assertIn("01  Mix  +1,500 / 1,500", lines)
+                self.assertEqual(self.invoke(False, guide=language), report)
+                self.assertFalse(self.calls)
+        self.plan["routes"][0] = ["B", "A", "Mix"]
+        changed = self.invoke(False, guide="en")
+        self.assertEqual(changed["code_file"], code.name)
+        self.assertEqual(code.read_bytes(), original)
+        self.assertNotEqual(changed["guide_file"], guides["en"])
+        self.assertIn("01  B  +100 / 100", (self.topic / changed["guide_file"]).read_text(encoding="utf-8"))
+        self.assertFalse(self.calls)
+        self.plan["routes"] = [["Mix"]]
+        self.assertNotIn("guide_file", self.invoke(False))
+        self.assertEqual({p.name for p in self.topic.glob("guide-*.txt")},
+                         {*guides.values(), changed["guide_file"]})
+
+    def test_guide_shows_final_and_original_targets_only_on_the_purchased_component(self):
+        self.add_cooldown_modifier()
+        skills = self.data[self.items]
+        skills[0]["name"], skills[1]["name"] = "First", "Second"
+        skills[0]["properties"] = skills[1]["properties"]
+        self.public["details"]["mod_categories"][0]["mods"][0]["ability_id"] = self.item["id"]
+        skills.extend([
+            dict(self.item, id=21, name="Mix", class_name="mix", imbue=None, item_tier=2,
+                 cost=500, component_items=["u"]),
+            dict(self.item, id=22, name="Unused", class_name="unused", imbue=None),
+        ])
+        spec = dict(name=self.item["name"], slot=2, property="AbilityCooldown")
+        self.plan["groups"][0]["items"] = [spec, "Mix", "Unused"]
+        self.plan.update(build=55, version=6, routes=[[spec["name"], "Mix"], ["Mix"]],
+                         unlocks=[2, 1, 3, 4], upgrades=[4, 1, 2, 3] * 3)
+        report = self.invoke(guide="en")
+        guide = (self.topic / report["guide_file"]).read_text(encoding="utf-8")
+        self.assertEqual(guide.count("2 → 1 → 3 → 4"), 1)
+        self.assertEqual(guide.count("4 → 1 → 2 → 3 → 4 → 1 → 2 → 3 → 4 → 1 → 2 → 3"), 1)
+        self.assertNotIn("Unused", guide)
+        lines = guide.splitlines()
+        target, = [i for i, line in enumerate(lines) if line.startswith("    Imbue")]
+        self.assertIn("Compress Cooldown", lines[target - 1])
+        self.assertEqual(lines[target], "    Imbue  2  Second  (was 1  First)")
+        self.assertIn("    Uses  Compress Cooldown", guide)
+
+    def test_unsafe_catalog_name_blocks_all_artifacts_before_writing(self):
+        self.plan.update(build=55, version=6, routes=[["A"]])
+        self.item["imbue"] = "imbue_active"
+        self.data[self.items][0]["name"] = "Spell\nInjected"
+        with patch.object(build, "artifact", wraps=build.artifact) as write:
+            self.invoke(guide="ja", ok=False)
+            write.assert_not_called()
+        self.assertFalse(list(self.topic.glob("*.txt")))
+        self.assertIn("code_file", self.invoke(False))
+
+    def test_guide_conflict_preserves_existing_file_and_reports_no_success(self):
+        self.plan["routes"] = [["A"]]
+        path = self.topic / self.invoke(guide="ja")["guide_file"]
+        path.write_bytes(b"unrelated")
+        self.invoke(False, guide="ja", ok=False)
+        self.assertEqual(path.read_bytes(), b"unrelated")
 
     def test_offline_first_fetch_reuse_and_conflict(self):
         self.assertEqual(self.invoke(False, ok=False)["error"], "offline_miss")
