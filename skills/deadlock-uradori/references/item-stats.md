@@ -4,7 +4,11 @@ Use Python 3.12+ from the skill directory. Choose one public hero, whole UTC day
 
 ## Fetch and check
 
-Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for match counts, buyer win rates and buy times. Supply the hero ID, first and last UTC dates, then up to 100 item IDs. For each supplied figure append `--check ITEM FIELD VALUE UNIT` with its original unit.
+Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for match counts, buyer win rates and buy times. Supply the hero ID, first and last UTC dates, then up to 100 item IDs.
+
+Append `--check ITEM FIELD VALUE UNIT` for each supported single-item figure. Choose `FIELD` from the supported metrics below. Copy `VALUE` and `UNIT` from the claim, even when the unit is wrong. For a purchase count described as matches, use `--check 123 purchases 146 matches`.
+
+`VALUE` accepts plain decimals with up to 20 integer digits and 12 fractional digits. For differences or values outside that format, omit only that check. Still select the relevant items and verify the figure and unit against the original response.
 
 ```bash
 python -I -B -X utf8 scripts/item_stats.py --fetch wpa DIR 84 2026-12-16 2026-12-22 123 456 --check 123 wpa +0.125 %
@@ -23,7 +27,8 @@ Use this for the same snapshot. Live data can change even for past dates. Cite t
 ## Interpret
 
 - Exit 0 returns the selected rows. Without checks this is extraction only. Copy values with their units, hero, window and item IDs. Cite the returned URL and date.
-- Exit 1 lists mismatches with expected values. Correct the claim before use. Exit 2 means the scope, source or selection could not be verified. Missing rows are unknown.
+- With checks, exit 0 means the values and units match the standard display. Exit 1 means a mismatch. Neither settles accuracy at another precision. Exit 2 means unverified. Missing rows are unknown.
+- For WPA precision or differences, use decimal arithmetic on the original values in the verified response. Round only the final result.
 - `wpa`, `wpa_low` and `wpa_high` use percentage points (`pt`, three decimal places). This experimental comparison is against other purchases at similar game time and estimated win probability for the same hero and item tier. Never infer a direct two-item test, purchase order or a causal effect. The hero filter still applies when `hero_wpa_raw` is null.
 - `win_rate` is 100 × wins / matches (`%`). `avg_buy_time_s` uses seconds (`s`). Both use two decimal places. Rounding is nearest, ties away from zero. Counts use their field names as units (`purchases`, `matches`, `wins`, `losses`). Never substitute one denominator for another.
 
