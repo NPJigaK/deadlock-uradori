@@ -20,7 +20,7 @@ def source(*mods, **fields):
     return dict(hero_id=1, hero_build_id=2, version=3, details={"mod_categories": categories}) | fields
 
 
-class BuildPlanTests(unittest.TestCase):
+class PlanTestCase(unittest.TestCase):
     def setUp(self):
         self.hero = dict(id=1, name="Hero", items={f"signature{i}": f"skill{i}" for i in range(1, 5)})
         self.skills = [dict(id=10 + i, name="Skill", type="ability", class_name=f"skill{i}",
@@ -38,6 +38,8 @@ class BuildPlanTests(unittest.TestCase):
         build_plan.validate(plan)
         return build_plan.resolve(plan, self.hero, self.skills + self.items, src)
 
+
+class BuildPlanTests(PlanTestCase):
     def test_only_unique_target_is_inherited(self):
         groups, skills, info = self.resolve(self.plan, source(self.mod))
         self.assertEqual(skills, [11, 12, 13, 14])
@@ -149,6 +151,175 @@ class BuildPlanTests(unittest.TestCase):
             self.items[3]["component_items"] = parts
             with self.assertRaises(ValueError):
                 self.resolve(dict(plan, routes=[["Top"]]))
+
+
+def scaled(value, unit, stat):
+    return dict(value=value, postfix=unit, scale_function=dict(
+        class_name="scale_function_single_stat", specific_stat_scale_type=stat))
+
+
+def bonus(value, kind):
+    return dict(value=value, postfix="%", provided_property_type="MODIFIER_VALUE_" + kind)
+
+
+def modifier(key, name, cost, **properties):
+    return item(key, name, cost, activation="passive", imbue="imbue_modifier_value", properties=properties)
+
+
+class ProposedImbueTests(PlanTestCase):
+    def setUp(self):
+        super().setUp()
+        self.skills[0]["properties"] = {"Radius": scaled("9m", "m", "ETechRadius")}
+        self.skills[1]["properties"] = {"AbilityDuration": scaled("3.5", "s", "ETechDuration")}
+        self.skills[2]["properties"] = {"AbilityCooldown": scaled(12, "s", "ETechCooldown")}
+        self.skills[3]["properties"] = {"AbilityCastRange": scaled("20m", "m", "ETechRange")}
+        self.expansion = modifier(754480263, "Mystic Expansion", 800,
+                                  TechRadiusMultiplier=bonus("20", "TECH_RADIUS_PERCENT"),
+                                  TechRangeMultiplier=bonus("20", "TECH_RANGE_PERCENT"))
+        self.cooldown = modifier(380806748, "Compress Cooldown", 1600,
+                                 CooldownReduction=bonus("18", "COOLDOWN_REDUCTION_PERCENTAGE"))
+        duration = modifier(2951612397, "Duration Extender", 1600,
+                            BonusAbilityDurationPercent=bonus("22", "BONUS_ABILITY_DURATION_PERCENTAGE"))
+        self.items.extend([self.expansion, duration, self.cooldown])
+        self.spec = dict(name="Compress Cooldown", slot=3, property="AbilityCooldown")
+
+    def draft(self, *specs):
+        return dict(hero="Hero", name="Draft", groups=[dict(name="Core", items=list(specs))])
+
+    def test_three_proposals_resolve_to_signature_ids_and_catalog_evidence(self):
+        plan = self.draft(dict(name="mystic expansion", slot=1, property="Radius"),
+                          dict(name="Duration Extender", slot=2, property="AbilityDuration"),
+                          dict(self.spec, note="New"), "A")
+        groups, _, info = self.resolve(plan)
+        self.assertEqual(groups[0]["items"], [dict(id=754480263, target=11), dict(id=2951612397, target=12),
+                                               dict(id=380806748, target=13, note="New"), dict(id=21)])
+        self.assertEqual(info["imbues"], {
+            "Mystic Expansion": dict(slot=1, ability="Skill", ability_id=11, basis="proposed",
+                                     property="Radius", base=9, unit="m", modifiers={"TechRadiusMultiplier": 20}),
+            "Duration Extender": dict(slot=2, ability="Skill", ability_id=12, basis="proposed",
+                                      property="AbilityDuration", base=3.5, unit="s",
+                                      modifiers={"BonusAbilityDurationPercent": 22}),
+            "Compress Cooldown": dict(slot=3, ability="Skill", ability_id=13, basis="proposed",
+                                      property="AbilityCooldown", base=12, unit="s",
+                                      modifiers={"CooldownReduction": 18})})
+
+    def test_distance_uses_scaling_and_requires_a_listed_secondary_radius(self):
+        spec = dict(name="Mystic Expansion", slot=4, property="AbilityCastRange")
+        skill = self.skills[3]
+        cast_range = skill["properties"]["AbilityCastRange"]
+        cast_range["display_units"] = "EDisplayUnit_Meters"
+        link = self.resolve(self.draft(spec))[2]["imbues"]["Mystic Expansion"]
+        self.assertEqual((link["ability_id"], link["modifiers"]), (14, {"TechRangeMultiplier": 20}))
+        cast_range["scale_function"]["specific_stat_scale_type"] = "ETechRadius"
+        link = self.resolve(self.draft(spec))[2]["imbues"]["Mystic Expansion"]
+        self.assertEqual(link["modifiers"], {"TechRadiusMultiplier": 20})
+        for fields in (dict(value="20"), dict(value=20), dict(display_units="EDisplayUnit_Seconds")):
+            skill["properties"]["AbilityCastRange"] = cast_range | fields
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.resolve(self.draft(spec))
+        skill["properties"]["ImpactRadius"] = dict(
+            value="4m", postfix="m", scale_function=dict(class_name="scale_function_tech_range"))
+        plan = self.draft(dict(spec, property="ImpactRadius"))
+        with self.assertRaises(ValueError):
+            self.resolve(plan)
+        section = dict(basic_properties=["ImpactRadius"], property_upgrade_required="BlastUpgrade")
+        skill["tooltip_details"] = dict(info_sections=[section])
+        with self.assertRaises(ValueError):
+            self.resolve(plan)
+        del section["property_upgrade_required"]
+        link = self.resolve(plan)[2]["imbues"]["Mystic Expansion"]
+        self.assertEqual(link["modifiers"], {"TechRangeMultiplier": 20, "TechRadiusMultiplier": 20})
+        self.expansion["properties"]["TechRadiusMultiplier"]["value"] = "10"
+        with self.assertRaises(ValueError):
+            self.resolve(plan)
+
+    def test_preview_separates_secondary_timers_and_omits_ambiguous_items(self):
+        self.skills[1]["properties"].update(FuseTime=dict(value="3.5", postfix="s"),
+                                            FlagDuration=dict(value="12", postfix="s"))
+        self.items.append(dict(self.cooldown, id=123, class_name="other"))
+        result = build_plan.imbue_options(self.hero, self.skills + self.items)
+        _, second, third, _ = result["signatures"]
+        self.assertEqual(set(second["options"]), {"AbilityDuration"})
+        self.assertEqual(second["other_fields"], {"FuseTime": "3.5s", "FlagDuration": "12s"})
+        self.assertNotIn("Compress Cooldown", result["items"])
+        self.assertNotIn("AbilityCooldown", third["options"])
+        with self.assertRaises(ValueError):
+            self.resolve(self.draft(self.spec))
+
+    def test_proposals_require_both_fields_and_exclude_public_and_external_ids(self):
+        for spec in (dict(name="Compress Cooldown", slot=3),
+                     dict(name="Compress Cooldown", property="AbilityCooldown"),
+                     dict(self.spec, property=" "), dict(self.spec, property=13),
+                     dict(self.spec, id=380806748), dict(self.spec, ability_id=13),
+                     dict(self.spec, target=13), dict(self.spec, imbue_target_ability_id=13)):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                self.resolve(self.draft(spec))
+        for slot in (True, 0, 5, 3.0, "3", None):
+            with self.subTest(slot=slot), self.assertRaises(ValueError):
+                self.resolve(self.draft(dict(self.spec, slot=slot)))
+        src = source(dict(ability_id=380806748, imbue_target_ability_id=12))
+        with self.assertRaises(ValueError):
+            self.resolve(dict(self.draft(self.spec), build=2, version=3), src)
+        with self.assertRaises(ValueError):
+            self.resolve(self.draft(self.spec), src)
+        with self.assertRaises(ValueError):
+            self.resolve(self.draft("Compress Cooldown"))
+        _, _, info = self.resolve(dict(self.draft("Compress Cooldown"), build=2, version=3), src)
+        self.assertEqual(info["imbues"]["Compress Cooldown"], dict(
+            slot=2, ability="Skill", ability_id=12, group=2, item=1))
+
+    def test_rejects_wrong_item_or_effect_and_unsupported_scaling(self):
+        for name in ("A", "Echo", "Duration Extender", "Mystic Expansion"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.resolve(self.draft(dict(self.spec, name=name)))
+        properties = self.skills[2]["properties"]
+        properties["ChargeInterval"] = properties["AbilityCooldown"]
+        for field in ("ChargeInterval", "abilitycooldown", "AbilityDuration"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.resolve(self.draft(dict(self.spec, property=field)))
+        plan = self.draft(self.spec)
+        original = self.cooldown.copy()
+        for fields in (dict(id=33), dict(name="Other"), dict(activation="active"), dict(is_active_item=True),
+                       dict(imbue="imbue_active"), dict(properties={})):
+            self.cooldown.update(fields)
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.resolve(self.draft(dict(self.spec, name=self.cooldown["name"])))
+            self.cooldown.update(original)
+        effects = self.cooldown["properties"]
+        effect = effects["CooldownReduction"]
+        for kind in (None, "MODIFIER_VALUE_BONUS_ABILITY_DURATION_PERCENTAGE"):
+            effects["CooldownReduction"] = dict(effect, provided_property_type=kind)
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                self.resolve(plan)
+        effects["CooldownReduction"] = dict(effect, scale_function={"stat_scale": 1})
+        with self.assertRaises(ValueError):
+            self.resolve(plan)
+        effects["CooldownReduction"] = effect
+        scale = properties["AbilityCooldown"]["scale_function"]
+        for invalid in (None, {}, dict(scale, stat_scale=0), dict(scale, scaling_stats=["ETechPower"]),
+                        dict(scale, specific_stat_scale_type="ETechDuration")):
+            properties["AbilityCooldown"]["scale_function"] = invalid
+            with self.subTest(scale=invalid), self.assertRaises(ValueError):
+                self.resolve(plan)
+
+    def test_rejects_missing_conditional_or_invalid_values_on_either_side(self):
+        plan = self.draft(self.spec)
+        for properties, key in ((self.skills[2]["properties"], "AbilityCooldown"),
+                                (self.cooldown["properties"], "CooldownReduction")):
+            original = properties[key]
+            for fields in (dict(value=True), dict(value=0), dict(value=-1), dict(value=float("inf")),
+                           dict(value=float("nan")), dict(value="1m"), dict(postfix="m"),
+                           dict(conditional=True), dict(required_upgrade_bits=["TRAINED"]),
+                           dict(usage_flags=["ON_USE"]), dict(negative_attribute=True)):
+                properties[key] = original | fields
+                with self.subTest(fields=fields, key=key), self.assertRaises(ValueError):
+                    self.resolve(plan)
+            for missing in ("value", "postfix"):
+                properties[key] = original.copy()
+                del properties[key][missing]
+                with self.subTest(missing=missing, key=key), self.assertRaises(ValueError):
+                    self.resolve(plan)
+            properties[key] = original
 
 
 if __name__ == "__main__":

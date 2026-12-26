@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 """Resolve an authored plan against one catalog version and an optional public build."""
 
+import re
 from collections import Counter
 
 
@@ -36,8 +37,13 @@ def validate(plan):
                 f"invalid group {i}")
         for j, spec in enumerate(group["items"], 1):
             if isinstance(spec, dict):
-                require({"name"} <= spec.keys() <= {"name", "note"} and None not in spec.values(),
-                        f"group {i}, item {j}: expected name and optional note only")
+                details = spec.keys() - {"name", "note"}
+                require("name" in spec and None not in spec.values(), f"group {i}, item {j}: invalid item")
+                if details:
+                    require("build" not in plan and details == {"slot", "property"}
+                            and type(spec["slot"]) is int and 1 <= spec["slot"] <= 4
+                            and isinstance(spec["property"], str) and spec["property"].strip(),
+                            f"group {i}, item {j}: use slot (1-4) and property only on new drafts")
                 spec = spec["name"]
             require(isinstance(spec, str) and spec.strip(), f"group {i}, item {j}: expected item name")
 
@@ -106,9 +112,104 @@ def references(src):
     return rows
 
 
-def target(item, refs, skills):
-    positions = refs.get(item["id"], [])
+# Scope new recommendations by identity and by the modifier the catalog actually supplies.
+# Public adaptations keep using the source row, including triggered imbues.
+MODIFIERS = {
+    "Mystic Expansion": (754480263, {"TechRangeMultiplier": "TECH_RANGE_PERCENT",
+                                     "TechRadiusMultiplier": "TECH_RADIUS_PERCENT"}),
+    "Compress Cooldown": (380806748, {"CooldownReduction": "COOLDOWN_REDUCTION_PERCENTAGE"}),
+    "Duration Extender": (2951612397, {"BonusAbilityDurationPercent": "BONUS_ABILITY_DURATION_PERCENTAGE"}),
+}
+
+
+def amount(row, unit):
+    require(isinstance(row, dict) and row.get("postfix") == unit
+            and not any(row.get(k) for k in ("conditional", "required_upgrade_bits", "usage_flags",
+                                             "negative_attribute")), "missing or conditional value")
+    raw = row.get("value")
+    if unit == "m":
+        require(isinstance(raw, str) and raw.endswith("m")
+                and row.get("display_units", "EDisplayUnit_Meters") == "EDisplayUnit_Meters",
+                "expected a distance in meters")
+        raw = raw[:-1]
+    else:
+        require("display_units" not in row, "unexpected display units")
+    if isinstance(raw, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", raw):
+        raw = float(raw)
+    require(type(raw) in (int, float) and 0 < raw < float("inf"), "expected a positive catalog value")
+    return raw
+
+
+def bonuses(item):
+    require(item["name"] in MODIFIERS and item.get("imbue") == "imbue_modifier_value"
+            and item.get("activation") == "passive" and item.get("is_active_item") is False,
+            "unsupported new imbue")
+    key, effects = MODIFIERS[item["name"]]
+    props = item.get("properties")
+    require(item["id"] == key and isinstance(props, dict), "unexpected imbue identity or properties")
+    result = {}
+    for effect, kind in effects.items():
+        row = props.get(effect)
+        require(isinstance(row, dict) and row.get("provided_property_type") == "MODIFIER_VALUE_" + kind
+                and "scale_function" not in row,
+                "missing or mismatched modifier")
+        result[effect] = amount(row, "%")
+    return result
+
+
+def scaling(skill, field):
+    """Return the named base value and the item properties that support this link."""
+    props = skill.get("properties")
+    prop = props.get(field) if isinstance(props, dict) else None
+    scale = prop.get("scale_function") if isinstance(prop, dict) else None
+    require(isinstance(scale, dict) and "stat_scale" not in scale and not scale.get("scaling_stats"),
+            "missing or nonstandard scaling")
+    stat = scale.get("specific_stat_scale_type")
+    direct = scale.get("class_name") == "scale_function_single_stat"
+    if direct and field == "AbilityCooldown" and stat == "ETechCooldown":
+        return amount(prop, "s"), "s", ("CooldownReduction",)
+    if direct and field == "AbilityDuration" and stat == "ETechDuration":
+        return amount(prop, "s"), "s", ("BonusAbilityDurationPercent",)
+    if field not in ("AbilityCastRange", "Radius"):
+        details = skill.get("tooltip_details")
+        sections = details.get("info_sections") if isinstance(details, dict) else None
+        require(field.endswith("Radius") and isinstance(sections, list) and any(
+            isinstance(s, dict) and s.get("property_upgrade_required") in (None, "")
+            and isinstance(s.get("basic_properties"), list) and field in s["basic_properties"]
+            for s in sections), "unsupported or unlisted ability property")
+    # A radius can scale with range and vice versa. Follow the stat, not the label.
+    if direct and stat in ("ETechRadius", "ETechRange"):
+        effects = ("TechRadiusMultiplier",) if stat == "ETechRadius" else ("TechRangeMultiplier",)
+    elif scale.get("class_name") == "scale_function_tech_range" and "specific_stat_scale_type" not in scale:
+        effects = ("TechRangeMultiplier", "TechRadiusMultiplier")
+    else:
+        raise ValueError("unsupported distance scaling")
+    return amount(prop, "m"), "m", effects
+
+
+def matching(values, effects):
+    modifiers = {k: values[k] for k in effects if k in values}
+    if len(modifiers) == len(effects) and len(set(modifiers.values())) == 1:
+        return modifiers
+    return None
+
+
+def target(item, refs, skills, spec):
     kind = item.get("imbue")
+    if refs is None:
+        if kind is None and "slot" not in spec and item["name"] not in MODIFIERS:
+            return None
+        require("slot" in spec, "new imbue needs slot and property or a public source")
+        slot, field = spec["slot"], spec["property"]
+        skill = skills[slot - 1]
+        values = bonuses(item)
+        base, unit, effects = scaling(skill, field)
+        modifiers = matching(values, effects)
+        require(modifiers, "item does not match that property or has ambiguous bonuses")
+        return dict(slot=slot, ability=skill["name"], ability_id=skill["id"], basis="proposed",
+                    property=field, base=base, unit=unit, modifiers=modifiers)
+
+    positions = refs.get(item["id"], [])
     if kind is None:
         require(all(a is None or (type(a) is int and a == 0) for _, _, a in positions),
                 "public target on an ordinary item")
@@ -171,21 +272,85 @@ def prices(route, selected, classes):
     return steps
 
 
-def resolve(plan, hero, items, source=None):
+def inventory(hero, items):
     counts = Counter(it["id"] for it in items)
     skills = abilities(hero, items, counts)
-    require(("build" in plan) == (source is not None), "expected one source for the requested build")
-    if source is not None:
-        require(source["hero_build_id"] == plan["build"]
-                and source["version"] == plan["version"] and source["hero_id"] == hero["id"],
-                "public hero, build ID or revision changed")
-    refs = references(source) if source is not None else {}
     shop = [x for x in items if x.get("type") == "upgrade" and x.get("shopable") is True
             and x.get("disabled", False) is False and type(x.get("item_tier")) is int
             and 1 <= x["item_tier"] <= 4 and isinstance(x.get("name"), str)
             and not x["name"].startswith("upgrade_")]
     classes = {x["class_name"]: x for x in shop}
     require(len(classes) == len(shop) and all(isinstance(k, str) and k for k in classes), "ambiguous shop class")
+    return skills, classes, counts
+
+
+def shop_item(key, classes, counts):
+    row = unique([x for x in classes.values() if x["name"].casefold() == key], "unavailable or ambiguous item")
+    require(counts[row["id"]] == 1, "ambiguous ID")
+    require(positive(row.get("cost")) and type(row.get("is_active_item")) is bool, "missing item price or activity")
+    return row
+
+
+def signature_options(skill, choices):
+    options, other = {}, {}
+    props = skill.get("properties")
+    if not isinstance(props, dict):
+        return options, other
+    for field, prop in props.items():
+        unit = prop.get("postfix") if isinstance(prop, dict) else None
+        if unit not in ("s", "m"):
+            continue
+        try:
+            base, unit, effects = scaling(skill, field)
+        except ValueError:
+            # Similar timers and distances can describe entirely different effects.
+            try:
+                value = amount(prop, unit)
+            except ValueError:
+                continue
+            other[field] = f"{str(value).removesuffix('.0')}{unit}"
+            continue
+        for name, info in choices.items():
+            if matching(info["percent"], effects):
+                option = dict(item=name, base=base, unit=unit)
+                if isinstance(prop.get("label"), str):
+                    option["label"] = prop["label"]
+                options[field] = option
+    return options, other
+
+
+def imbue_options(hero, items):
+    """Show only supported links. The author chooses which ones address the player's goal."""
+    skills, classes, counts = inventory(hero, items)
+    choices = {}
+    for name in MODIFIERS:
+        try:
+            row = shop_item(name.casefold(), classes, counts)
+            choices[name] = dict(cost=row["cost"], percent=bonuses(row))
+        except ValueError:
+            continue  # One missing or changed item need not hide other choices.
+    signatures = []
+    for slot, skill in enumerate(skills, 1):
+        desc = skill.get("description")
+        text = desc.get("desc") if isinstance(desc, dict) else None
+        if isinstance(text, str):
+            text = " ".join(re.sub(r"<[^<>]*>", " ", text).split())[:600]
+        else:
+            text = None
+        options, other = signature_options(skill, choices)
+        signatures.append(dict(slot=slot, ability=skill["name"], ability_id=skill["id"],
+                               description=text, options=options, other_fields=other))
+    return dict(mode="standard", items=choices, signatures=signatures)
+
+
+def resolve(plan, hero, items, source=None):
+    skills, classes, counts = inventory(hero, items)
+    require(("build" in plan) == (source is not None), "expected one source for the requested build")
+    if source is not None:
+        require(source["hero_build_id"] == plan["build"]
+                and source["version"] == plan["version"] and source["hero_id"] == hero["id"],
+                "public hero, build ID or revision changed")
+    refs = references(source) if source is not None else None
     groups, selected, targets = [], {}, {}
     for i, group in enumerate(plan["groups"], 1):
         mods = []
@@ -193,14 +358,13 @@ def resolve(plan, hero, items, source=None):
             spec = {"name": spec} if isinstance(spec, str) else spec
             key = spec["name"].casefold()
             try:
-                row = unique([x for x in shop if x["name"].casefold() == key], "unavailable or ambiguous item")
-                require(not any(it.get("type") == "upgrade" and it["id"] in refs and it["id"] != row["id"]
-                                and isinstance(it.get("name"), str) and it["name"].casefold() == key
-                                for it in items), "public build uses a different item with that name")
-                require(key not in selected and counts[row["id"]] == 1, "repeated item or ambiguous ID")
-                require(positive(row.get("cost")) and type(row.get("is_active_item")) is bool,
-                        "missing item price or activity")
-                link = target(row, refs, skills)
+                row = shop_item(key, classes, counts)
+                if refs is not None:
+                    require(not any(it.get("type") == "upgrade" and it["id"] in refs and it["id"] != row["id"]
+                                    and isinstance(it.get("name"), str) and it["name"].casefold() == key
+                                    for it in items), "public build uses a different item with that name")
+                require(key not in selected, "repeated item")
+                link = target(row, refs, skills, spec)
             except ValueError as exc:
                 raise ValueError(f"group {i}, item {j}: {exc}") from None
             selected[key] = row

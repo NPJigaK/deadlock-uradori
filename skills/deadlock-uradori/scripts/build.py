@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Create a Deadlock import code in a private topic. Offline unless --fetch is set."""
+"""Inspect imbue options or create a Deadlock import code in a private topic. Offline unless --fetch is set."""
 
 import argparse
 import hashlib
@@ -118,8 +118,13 @@ def artifact(topic, prefix, data):
     return path.name
 
 
-def generate(topic, plan, online, report):
-    build_plan.validate(plan)
+def generate(topic, plan, online, report, *, inspect_hero=None):
+    if inspect_hero is None:
+        build_plan.validate(plan)
+    elif plan is not None or not inspect_hero.strip():
+        raise ValueError("specify one hero to inspect without a plan")
+    else:
+        plan = {"hero": inspect_hero}
     folder = topic / "build-v1"
     if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
         raise ValueError("use a private topic outside the skill without a linked cache")
@@ -140,6 +145,10 @@ def generate(topic, plan, online, report):
             return load(folder, report, online, query, 16 << 20, build_plan.catalog, age=86400)
 
         hero = build_plan.resolve_hero(plan["hero"], assets("heroes"))
+        if inspect_hero is not None:
+            report.update(hero=hero["name"], hero_id=hero["id"], **build_plan.imbue_options(hero, assets("items")))
+            return
+
         source = None
         if "build" in plan:
             key = plan["build"]
@@ -165,16 +174,18 @@ def generate(topic, plan, online, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("topic", type=Path, help="private working directory outside the skill")
-    parser.add_argument("plan", type=Path, help="local UTF-8 JSON plan, see references/build.md")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("plan", type=Path, nargs="?", help="local UTF-8 JSON plan, see references/build.md")
+    mode.add_argument("--imbues", metavar="HERO", help="inspect modifier choices for a new draft without writing a code")
     parser.add_argument("--fetch", action="store_true", help="GET missing catalogs and the specified public build")
     args = parser.parse_args()
     report = dict(requests=0, sources=[])
     try:
         try:
-            plan = decode(read(args.plan, 65536))
+            plan = decode(read(args.plan, 65536)) if args.plan is not None else None
         except (OSError, ValueError, RecursionError):
             raise api.Failure("invalid_plan_file") from None
-        generate(args.topic.resolve(), plan, args.fetch, report)
+        generate(args.topic.resolve(), plan, args.fetch, report, inspect_hero=args.imbues)
     except api.Failure as exc:
         report["error"] = str(exc)
     except (OSError, RuntimeError):
