@@ -84,7 +84,7 @@ You can also install Uradori in other AI agents that support Agent Skills. Follo
 
 The host can research public sources and track evidence without Python. **The optional evidence tools require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
 
-To [create a build for import](skills/deadlock-uradori/references/build.md), try “Start from scratch with Rat King. Widen the grenade blast, shorten the banner cooldown and give me an import code and purchase costs.” To adapt a public build, include the hero and build ID. A host with Python can generate the code locally. Review the suggested targets in Deadlock before saving.
+To [create a build for import](skills/deadlock-uradori/references/build.md), try “Start from scratch with Rat King. Widen the grenade blast, shorten the banner cooldown and give me an import code and purchase costs.” To adapt a public build, include the hero, build ID and any specific change, such as “Move Compress Cooldown to the banner and keep the other targets.” A host with Python can generate the code locally. Review the suggested targets in Deadlock before saving.
 
 ## Help investigate a missed lead
 

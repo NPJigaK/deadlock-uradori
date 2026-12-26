@@ -40,10 +40,10 @@ def validate(plan):
                 details = spec.keys() - {"name", "note"}
                 require("name" in spec and None not in spec.values(), f"group {i}, item {j}: invalid item")
                 if details:
-                    require("build" not in plan and details == {"slot", "property"}
+                    require(details == {"slot", "property"}
                             and type(spec["slot"]) is int and 1 <= spec["slot"] <= 4
                             and isinstance(spec["property"], str) and spec["property"].strip(),
-                            f"group {i}, item {j}: use slot (1-4) and property only on new drafts")
+                            f"group {i}, item {j}: use slot (1-4) and property together")
                 spec = spec["name"]
             require(isinstance(spec, str) and spec.strip(), f"group {i}, item {j}: expected item name")
 
@@ -112,14 +112,15 @@ def references(src):
     return rows
 
 
-# Scope new recommendations by identity and by the modifier the catalog actually supplies.
-# Public adaptations keep using the source row, including triggered imbues.
+# Scope new recommendations and explicit changes to known passive modifiers.
 MODIFIERS = {
     "Mystic Expansion": (754480263, {"TechRangeMultiplier": "TECH_RANGE_PERCENT",
                                      "TechRadiusMultiplier": "TECH_RADIUS_PERCENT"}),
     "Compress Cooldown": (380806748, {"CooldownReduction": "COOLDOWN_REDUCTION_PERCENTAGE"}),
     "Duration Extender": (2951612397, {"BonusAbilityDurationPercent": "BONUS_ABILITY_DURATION_PERCENTAGE"}),
 }
+MODIFIER_IDS = {key for key, _ in MODIFIERS.values()}
+MODIFIER_NAMES = {name.casefold() for name in MODIFIERS}
 
 
 def amount(row, unit):
@@ -194,21 +195,8 @@ def matching(values, effects):
     return None
 
 
-def target(item, refs, skills, spec):
+def public_target(item, refs, skills):
     kind = item.get("imbue")
-    if refs is None:
-        if kind is None and "slot" not in spec and item["name"] not in MODIFIERS:
-            return None
-        require("slot" in spec, "new imbue needs slot and property or a public source")
-        slot, field = spec["slot"], spec["property"]
-        skill = skills[slot - 1]
-        values = bonuses(item)
-        base, unit, effects = scaling(skill, field)
-        modifiers = matching(values, effects)
-        require(modifiers, "item does not match that property or has ambiguous bonuses")
-        return dict(slot=slot, ability=skill["name"], ability_id=skill["id"], basis="proposed",
-                    property=field, base=base, unit=unit, modifiers=modifiers)
-
     positions = refs.get(item["id"], [])
     if kind is None:
         require(all(a is None or (type(a) is int and a == 0) for _, _, a in positions),
@@ -221,6 +209,31 @@ def target(item, refs, skills, spec):
     slot = ids.index(key) + 1
     require(slot != 4 or kind != "imbue_active_non_ult", "cannot target ultimate")
     return dict(slot=slot, ability=skills[slot - 1]["name"], ability_id=key, group=i, item=j)
+
+
+def target(item, refs, skills, spec):
+    # An incomplete catalog must not turn a known modifier into an ordinary purchase.
+    if item.get("imbue") is None:
+        require(item["id"] not in MODIFIER_IDS and item["name"].casefold() not in MODIFIER_NAMES,
+                "missing modifier imbue type")
+    # Validate the original even when replacing it. Never fall back to it on a bad request.
+    original = public_target(item, refs, skills) if refs is not None else None
+    if "slot" not in spec:
+        require(refs is not None or item.get("imbue") is None, "new imbue needs slot and property or a public source")
+        return original
+
+    slot, field = spec["slot"], spec["property"]
+    skill = skills[slot - 1]
+    values = bonuses(item)
+    base, unit, effects = scaling(skill, field)
+    modifiers = matching(values, effects)
+    require(modifiers, "item does not match that property or has ambiguous bonuses")
+    link = dict(slot=slot, ability=skill["name"], ability_id=skill["id"], basis="proposed",
+                property=field, base=base, unit=unit, modifiers=modifiers)
+    if original is not None:
+        require(original["slot"] != slot, "omit slot and property to inherit this existing target")
+        link["original"] = original
+    return link
 
 
 def recipe(row):
@@ -365,15 +378,18 @@ def resolve(plan, hero, items, source=None):
                                     for it in items), "public build uses a different item with that name")
                 require(key not in selected, "repeated item")
                 link = target(row, refs, skills, spec)
+                require(link is None or "note" not in spec,
+                        "omit note on all imbues (the target slot is added automatically)")
             except ValueError as exc:
                 raise ValueError(f"group {i}, item {j}: {exc}") from None
             selected[key] = row
             mod = {"id": row["id"]}
-            if "note" in spec:
-                mod["note"] = spec["note"]
             if link:
                 mod["target"] = link["ability_id"]
+                mod["note"] = f"→ {link['slot']}"
                 targets[row["name"]] = link
+            elif "note" in spec:
+                mod["note"] = spec["note"]
             mods.append(mod)
         groups.append(dict(group, items=mods))
 

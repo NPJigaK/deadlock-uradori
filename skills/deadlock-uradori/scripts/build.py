@@ -176,7 +176,7 @@ def main():
     parser.add_argument("topic", type=Path, help="private working directory outside the skill")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("plan", type=Path, nargs="?", help="local UTF-8 JSON plan, see references/build.md")
-    mode.add_argument("--imbues", metavar="HERO", help="inspect modifier choices for a new draft without writing a code")
+    mode.add_argument("--imbues", metavar="HERO", help="inspect modifier targets for this hero without writing a code")
     parser.add_argument("--fetch", action="store_true", help="GET missing catalogs and the specified public build")
     args = parser.parse_args()
     report = dict(requests=0, sources=[])

@@ -31,7 +31,7 @@ class PlanTestCase(unittest.TestCase):
                       item(24, "Final", 800, "mix", item_tier=3),
                       item(25, "Echo", 300, imbue="imbue_active_non_ult")]
         self.plan = dict(hero="Hero", name="Draft", build=2, version=3,
-                         groups=[dict(name="Core", items=[dict(name="echo", note="New")])])
+                         groups=[dict(name="Core", items=["echo"])])
         self.mod = dict(ability_id=25, imbue_target_ability_id=12, annotation="Old")
 
     def resolve(self, plan, src=None):
@@ -43,7 +43,7 @@ class BuildPlanTests(PlanTestCase):
     def test_only_unique_target_is_inherited(self):
         groups, skills, info = self.resolve(self.plan, source(self.mod))
         self.assertEqual(skills, [11, 12, 13, 14])
-        self.assertEqual(groups, [dict(name="Core", items=[dict(id=25, note="New", target=12)])])
+        self.assertEqual(groups, [dict(name="Core", items=[dict(id=25, note="→ 2", target=12)])])
         self.assertEqual(info["imbues"], {"Echo": dict(slot=2, ability="Skill", ability_id=12,
                                                         group=2, item=1)})
         for field in ("target", "imbue"):
@@ -189,10 +189,12 @@ class ProposedImbueTests(PlanTestCase):
     def test_three_proposals_resolve_to_signature_ids_and_catalog_evidence(self):
         plan = self.draft(dict(name="mystic expansion", slot=1, property="Radius"),
                           dict(name="Duration Extender", slot=2, property="AbilityDuration"),
-                          dict(self.spec, note="New"), "A")
+                          self.spec, dict(name="A", note="Save for the next purchase"))
         groups, _, info = self.resolve(plan)
-        self.assertEqual(groups[0]["items"], [dict(id=754480263, target=11), dict(id=2951612397, target=12),
-                                               dict(id=380806748, target=13, note="New"), dict(id=21)])
+        self.assertEqual(groups[0]["items"], [dict(id=754480263, target=11, note="→ 1"),
+                                               dict(id=2951612397, target=12, note="→ 2"),
+                                               dict(id=380806748, target=13, note="→ 3"),
+                                               dict(id=21, note="Save for the next purchase")])
         self.assertEqual(info["imbues"], {
             "Mystic Expansion": dict(slot=1, ability="Skill", ability_id=11, basis="proposed",
                                      property="Radius", base=9, unit="m", modifiers={"TechRadiusMultiplier": 20}),
@@ -246,7 +248,7 @@ class ProposedImbueTests(PlanTestCase):
         with self.assertRaises(ValueError):
             self.resolve(self.draft(self.spec))
 
-    def test_proposals_require_both_fields_and_exclude_public_and_external_ids(self):
+    def test_proposals_require_both_fields_and_exclude_external_ids(self):
         for spec in (dict(name="Compress Cooldown", slot=3),
                      dict(name="Compress Cooldown", property="AbilityCooldown"),
                      dict(self.spec, property=" "), dict(self.spec, property=13),
@@ -259,14 +261,78 @@ class ProposedImbueTests(PlanTestCase):
                 self.resolve(self.draft(dict(self.spec, slot=slot)))
         src = source(dict(ability_id=380806748, imbue_target_ability_id=12))
         with self.assertRaises(ValueError):
-            self.resolve(dict(self.draft(self.spec), build=2, version=3), src)
-        with self.assertRaises(ValueError):
             self.resolve(self.draft(self.spec), src)
         with self.assertRaises(ValueError):
             self.resolve(self.draft("Compress Cooldown"))
         _, _, info = self.resolve(dict(self.draft("Compress Cooldown"), build=2, version=3), src)
         self.assertEqual(info["imbues"]["Compress Cooldown"], dict(
             slot=2, ability="Skill", ability_id=12, group=2, item=1))
+
+    def test_changes_follow_item_ids_not_the_new_group_or_position(self):
+        src = source(self.mod, dict(ability_id=380806748, imbue_target_ability_id=11),
+                     dict(ability_id=754480263, imbue_target_ability_id=14),
+                     dict(ability_id=2951612397, imbue_target_ability_id=13))
+        plan = self.draft(self.spec, dict(name="Duration Extender", slot=2, property="AbilityDuration"),
+                          "Echo", dict(name="Mystic Expansion", slot=1, property="Radius"))
+        groups, _, info = self.resolve(dict(plan, build=2, version=3), src)
+        self.assertEqual([m["target"] for m in groups[0]["items"]], [13, 12, 12, 11])
+        self.assertEqual([m["note"] for m in groups[0]["items"]], ["→ 3", "→ 2", "→ 2", "→ 1"])
+        for name, pos, slot in (("Compress Cooldown", 2, 1), ("Duration Extender", 4, 3),
+                                ("Mystic Expansion", 3, 4)):
+            link = info["imbues"][name]
+            self.assertEqual(link["original"], dict(group=2, item=pos, slot=slot,
+                                                     ability="Skill", ability_id=10 + slot))
+            self.assertEqual(link["basis"], "proposed")
+        self.assertNotIn("original", info["imbues"]["Echo"])
+
+    def test_change_needs_both_a_valid_source_and_a_valid_new_target(self):
+        original = dict(ability_id=380806748, imbue_target_ability_id=11)
+        change = dict(self.draft(self.spec), build=2, version=3)
+        for src in (source(), source(original, original), source(dict(ability_id=380806748)),
+                    source(dict(original, imbue_target_ability_id=71)), source(original, version=4),
+                    source(original, hero_id=2), source(dict(original, imbue_target_ability_id=13))):
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                self.resolve(change, src)
+        for spec in (dict(self.spec, name="Echo"), dict(self.spec, name="A"), dict(self.spec, slot=2),
+                     dict(self.spec, property="ChargeInterval")):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                self.resolve(dict(self.draft(spec), build=2, version=3), source(original, self.mod))
+        self.skills[2]["properties"]["AbilityCooldown"]["postfix"] = "m"
+        with self.assertRaises(ValueError):
+            self.resolve(change, source(original))
+
+    def test_handwritten_target_notes_never_compete_with_the_resolved_slot(self):
+        src = source(self.mod, dict(ability_id=380806748, imbue_target_ability_id=11))
+        for spec, public in ((dict(name="Echo", note="Original"), True),
+                             (dict(name="Compress Cooldown", note="4番に付与"), True),
+                             (dict(self.spec, note="→ 3"), True), (dict(self.spec, note="Slot 1"), False)):
+            plan = self.draft(spec)
+            if public:
+                plan.update(build=2, version=3)
+            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "group 1, item 1: omit note"):
+                self.resolve(plan, src if public else None)
+
+    def test_missing_modifier_type_cannot_turn_a_public_imbue_into_an_ordinary_item(self):
+        del self.cooldown["imbue"]
+        for src in (source(), source(dict(ability_id=380806748, imbue_target_ability_id=0))):
+            for spec in ("Compress Cooldown", self.spec):
+                with self.subTest(spec=spec, src=src), self.assertRaisesRegex(ValueError, "missing modifier"):
+                    self.resolve(dict(self.draft(spec), build=2, version=3), src)
+
+    def test_missing_imbue_type_is_detected_by_id_or_case_insensitive_name(self):
+        del self.cooldown["imbue"]
+        for key, name in ((380806748, "Compress cooldown"), (380806748, "Renamed"),
+                          (33, "Compress cooldown")):
+            self.cooldown.update(id=key, name=name)
+            plan = self.draft(name.title())
+            for src in (None, source(), source(dict(ability_id=key)),
+                        source(dict(ability_id=key, imbue_target_ability_id=0))):
+                with self.subTest(key=key, name=name, src=src), self.assertRaisesRegex(
+                        ValueError, "group 1, item 1: missing modifier imbue type"):
+                    if src is None:
+                        self.resolve(plan)
+                    else:
+                        self.resolve(dict(plan, build=2, version=3), src)
 
     def test_rejects_wrong_item_or_effect_and_unsupported_scaling(self):
         for name in ("A", "Echo", "Duration Extender", "Mystic Expansion"):
