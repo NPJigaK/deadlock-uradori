@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""A single hero's observed assets, cumulative scores and death records."""
+"""Checked observations for one hero over time or all heroes in one interval."""
 
 from bisect import bisect_left, bisect_right
 from collections import Counter
@@ -134,11 +134,7 @@ def mark_credit_gaps(schedule, samples, intervals, credit_gaps):
             kills["check"] = "only_delta_agrees"
 
 
-def series(player, end, events, log_status, credit_gaps):
-    schedule = sample_times(end)
-    rows, duplicates, state = observations(player.get("stats"), lambda row: sample_time(row, schedule))
-    if state == "complete" and len(rows) != len(schedule):
-        state = "missing"
+def scores(schedule, rows, duplicates, events, log_status, credit_gaps):
     times = {"kills": [], "deaths": []}
     for t, kind, _ in events:
         times["kills" if kind == "kill" else "deaths"].append(t)
@@ -159,6 +155,16 @@ def series(player, end, events, log_status, credit_gaps):
     intervals = [interval(a, b) for a, b in zip(samples, samples[1:])]
     if credit_gaps:
         mark_credit_gaps(schedule, samples, intervals, credit_gaps)
+    return samples, intervals
+
+
+def series(player, end, events, log_status, credit_gaps):
+    schedule = sample_times(end)
+    rows, duplicates, state = observations(player.get("stats"), lambda row: sample_time(row, schedule))
+    if state == "complete" and len(rows) != len(schedule):
+        state = "missing"
+    samples, intervals = scores(schedule, rows, duplicates, events, log_status, credit_gaps)
+    if credit_gaps:
         log_status = dict(log_status, kills="invalid")
     totals = {"checks": {}, "log_checks": {}}
     for key in ("net_worth", "kills", "deaths"):
@@ -166,8 +172,8 @@ def series(player, end, events, log_status, credit_gaps):
         last, sample_state = measure(rows.get(end, {}), key, end in duplicates)
         totals[key] = value
         totals["checks"][key] = check(value, last, total_state, sample_state)
-        if key in times:
-            totals["log_checks"][key] = check(value, len(times[key]), total_state, log_status[key])
+        if key != "net_worth":
+            totals["log_checks"][key] = check(value, samples[-1][key]["log"], total_state, log_status[key])
     return {"log_status": log_status,
             "events": [{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events],
             "sample_status": state, "samples": samples, "totals": totals, "intervals": intervals}
@@ -194,3 +200,65 @@ def report(info, match_id, hero_id, names):
     out.update(status="ok", team=f"team{sides[target]}")
     out.update(series(player, end, events, log_status, credit_gaps))
     return out
+
+
+COUNTERS = ("assists", "neutral_kills", "creep_kills", "player_damage")
+
+
+def leaders(rows, incomplete_logs):
+    """Compare only complete fields. Keep ties and conflicting sources separate."""
+    def top(values):
+        if None in values:
+            return None
+        peak = max(values)
+        ids = [row["hero"]["id"] for row, value in zip(rows, values) if value == peak]
+        return {"value": peak, "hero_ids": sorted(ids)}
+
+    result = {key: top([row[key] for row in rows]) for key in ("net_worth", *COUNTERS)}
+    for key in ("kills", "deaths"):
+        result[key] = {"sample": top([row[key]["sample"] for row in rows]),
+                       "log": None if key in incomplete_logs else top([row[key]["log"] for row in rows])}
+    return result
+
+
+def compare(info, match_id, start, stop):
+    """Use the scheduled pair as requested, never bridge a missing endpoint."""
+    sides = roster(info, match_id)
+    end = info["duration_s"]
+    schedule = sample_times(end)
+    if stop == "end":
+        stop = end
+    if (start, stop) not in zip(schedule, schedule[1:]):
+        return {"status": "not_adjacent", "scheduled": list(map(clock, schedule))}
+    players = info["players"]
+    ids = [p.get("hero_id") for p in players]
+    if not all(map(valid_hero_id, ids)) or len(set(ids)) != len(players):
+        return {"status": "ambiguous_roster"}
+
+    rows = []
+    incomplete_logs = set()
+    for p in sorted(players, key=lambda p: (p["team"], p["hero_id"])):
+        stats, duplicates, _ = observations(p.get("stats"), lambda row: sample_time(row, schedule))
+        events, coverage, gaps = events_for(players, sides, p["player_slot"], end, {})
+        incomplete_logs.update(key for key, status in coverage.items() if status != "complete")
+        if any(start < t <= stop for t in gaps):
+            incomplete_logs.add("kills")
+        _, (change,) = scores([start, stop], stats, duplicates, events, coverage, gaps)
+        row = {"hero": {"id": p["hero_id"]}, "team": f"team{p['team']}",
+               "net_worth": change["net_worth"], "kills": change["kills"], "deaths": change["deaths"]}
+        left, right = stats.get(start, {}), stats.get(stop, {})
+        for key in COUNTERS:
+            a, b = left.get(key), right.get(key)
+            row[key] = b - a if number(a) and number(b) and b >= a else None
+        if stop == end:
+            last, state = measure(right, "net_worth", end in duplicates)
+            total, total_state = measure(p, "net_worth")
+            row["end_check"] = check(last, total, state, total_state)
+            if row["end_check"] != "agrees":
+                row.update(end_sample=last, final_total=total)
+        rows.append(row)
+    if not any(row[key] is not None for row in rows for key in ("net_worth", *COUNTERS)) and not any(
+            row[key]["sample"] is not None for row in rows for key in ("kills", "deaths")):
+        return {"status": "no_paired_samples"}
+    return {"status": "ok", "from": clock(start), "to": clock(stop),
+            "winner": f"team{info['winning_team']}", "leaders": leaders(rows, incomplete_logs), "rows": rows}

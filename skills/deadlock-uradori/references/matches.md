@@ -22,6 +22,19 @@ Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), us
 - `none_in_sample` means all 60 are excluded. One failed condition suffices even if another metric conflicts. For `no_verified_example`, give the unresolved count. Neither conclusion covers other matches.
 - Exit 1 means the sample or detail was unavailable, could not be saved, or disagreed on required evidence. For `detail_unavailable`, check the error or field statuses. Missing evidence does not establish disagreement. Exit 2 indicates a usage, cache access or lock error. Do not keep retrying.
 
+## Compare heroes in one interval
+
+To find whose perspective to review in a public normal ranked match, compare the changes for all 12 heroes. Use two neighboring observations, such as 15:00 and 20:00. For a known hero's events, go straight to [their timeline](#one-heros-timeline).
+
+```bash
+python -I -B -X utf8 scripts/matches.py TOPIC 123 --interval 15:00 20:00 --fetch
+```
+
+- Cite `endpoint`. Scheduled times are 3, 6, 9, 12 and 15 minutes, then every 5 minutes, plus `end`. The interval excludes its start and includes its end. Never round, bridge a missing sample or substitute final totals. For `not_adjacent`, `scheduled` lists expected times, which may have gaps in the data.
+- Read `leaders` and `rows` from the same call. Match `hero_ids` to each row's `hero.id` and `hero.name`. The rows include net worth change, assists, `neutral_kills`, `creep_kills` and `player_damage`. At match end, flag any `end_check` discrepancy between the last sample and final net worth. Zero kills cannot establish absence from combat.
+- For kills and deaths compare `sample` and `log` maxima separately, including counts and all ties. A shared leader can be tied in just one record. A null maximum means that source is incomplete. Attribute any remaining lead to its source alone. Missing or invalid evidence cannot establish a zero.
+- To check a specific event, repeat the command with `--hero NAME_OR_ID` in place of `--interval START STOP` and confirm the same `snapshot`. Name lookup uses the same catalog as the timeline. If unavailable, keep public hero IDs. Exit 1 covers unusable matches, an ambiguous roster, nonadjacent times or no usable pair.
+
 ## One hero's timeline
 
 For one public normal ranked match, replace Silver with the English hero name (quote multiword names) or numeric hero ID. Reuse the same private TOPIC after discovery or a team lookup. Omit `--fetch` to stay offline.

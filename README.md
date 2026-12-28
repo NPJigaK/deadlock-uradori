@@ -88,6 +88,8 @@ To [create a build for import](skills/deadlock-uradori/references/build.md), try
 
 For a public ranked match, give the match ID and hero name. Try “After 20 minutes, who did Graves kill, who killed her, and how much did her net worth change?” The [hero timeline](skills/deadlock-uradori/references/matches.md#one-heros-timeline) shows recorded times and flags differences between the death log and cumulative stats.
 
+To choose a hero to watch, [compare all 12 heroes](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval) between consecutive samples. Try “From 15 to 20 minutes, who gained the most net worth? Did they also kill the most neutrals?”
+
 ## Help investigate a missed lead
 
 [Open an issue](https://github.com/NPJigaK/deadlock-uradori/issues) with a question, the patch or time period, what was missed and a public link or synthetic reproduction. Reports of failed searches, better native-language terms, inaccessible evidence and incorrect assumptions are especially useful. Exclude private account details, game histories, credentials, raw sessions and private media.

@@ -53,7 +53,15 @@ class HeroCLI(unittest.TestCase):
     def test_invalid_input_never_fetches(self):
         for args in (("--hero", "0"), ("--hero", "4294967295"), ("--hero", "-3"),
                      ("--hero", " "), ("--hero", "1", "--hero", "2"), ("--hero", "1", "--details"),
-                     ("--hero", "1", "--at", "3:00"), ("13", "--hero", "1")):
+                     ("--hero", "1", "--at", "3:00"), ("13", "--hero", "1"),
+                     ("--interval", "6:00", "3:00"), ("--interval", "3:00", "03:00"),
+                     ("--interval", "end", "end"), ("--interval", "end", "6:00"),
+                     ("--interval", "3:00", "6:60"), ("--interval", "3:00"),
+                     ("--interval", "3:00", "6:00", "--interval", "6:00", "9:00"),
+                     ("13", "--interval", "3:00", "6:00"),
+                     ("--interval", "3:00", "6:00", "--at", "end"),
+                     ("--interval", "3:00", "6:00", "--hero", "107"),
+                     ("--interval", "3:00", "6:00", "--details")):
             self.query(*args, "--fetch", code=2)
         self.get.assert_not_called()
 
@@ -63,13 +71,52 @@ class HeroCLI(unittest.TestCase):
         self.assertEqual(v["hero"], {"id": 107, "name": "Mo & Krill"})
         self.assertEqual(v["events"][0]["opponent"]["name"], "Silver")
         self.assertEqual(v["catalog"]["client"], 32)
-        for args in (("--hero", "101"), ("--hero", "Silver", "--fetch"), ("--at", "end", "--fetch")):
+        for args in (("--hero", "101"), ("--hero", "Silver", "--fetch"), ("--at", "end", "--fetch"),
+                     ("--interval", "3:00", "6:00", "--fetch")):
             other = self.query(*args)
             self.assertEqual(other["snapshot"], v["snapshot"])
             self.assertEqual(other["requests"], 0)
         self.assertEqual(self.query("--hero", "No such hero", "--fetch", code=1)["error"],
                          "unknown_or_ambiguous_name")
         self.assertEqual(self.get.call_count, 3)
+
+    def test_interval_reuses_match_and_catalog_for_all_views(self):
+        result = self.query("--interval", "20:00", "end", "--fetch")
+        self.assertEqual((result["status"], result["from"], result["to"]), ("ok", "20:00", "22:30"))
+        self.assertEqual(result["requests"], 3)
+        rows = result["rows"]
+        self.assertEqual(len(rows), 12)
+        by_id = {row["hero"]["id"]: row for row in rows}
+        self.assertEqual(set(by_id), set(range(101, 113)))
+        self.assertEqual(by_id[107]["hero"], {"id": 107, "name": "Mo & Krill"})
+        self.assertEqual(by_id[101]["hero"], {"id": 101, "name": "Silver"})
+        for hero_id, row in by_id.items():
+            self.assertEqual(row["team"], "team1" if hero_id <= 106 else "team0")
+            for field in ("net_worth", "assists", "neutral_kills", "creep_kills", "player_damage"):
+                self.assertIn(field, row)
+            for field in ("kills", "deaths"):
+                self.assertEqual(set(row[field]), {"sample", "log", "check"})
+        for args in (("--interval", "9:00", "12:00"), ("--hero", "Silver"), ("--at", "end")):
+            other = self.query(*args, "--fetch")
+            self.assertEqual(other["snapshot"], result["snapshot"])
+            self.assertEqual(other["requests"], 0)
+        self.assertEqual(self.get.call_count, 3)
+
+    def test_nonadjacent_interval_skips_catalog(self):
+        result = self.query("--interval", "3:00", "9:00", "--fetch", code=1)
+        self.assertEqual(result["status"], "not_adjacent")
+        self.assertEqual(result["scheduled"], ["3:00", "6:00", "9:00", "12:00", "15:00", "20:00", "22:30"])
+        self.get.assert_called_once()
+        self.assertEqual(self.get.call_args.args[0], matches.detail_path(12))
+
+    def test_interval_keeps_ids_when_catalog_fails(self):
+        self.get.side_effect = [json.dumps(self.doc).encode(), matches.api.Failure("http_429")]
+        result = self.query("--interval", "3:00", "6:00", "--fetch")
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["catalog"]["error"], "http_429")
+        self.assertCountEqual([row["hero"] for row in result["rows"]], [{"id": i} for i in range(101, 113)])
+        self.assertEqual(result["requests"], 2)
+        self.assertEqual(self.get.call_count, 2)
 
     def test_id_needs_no_catalog_and_name_failure_keeps_match(self):
         v = self.query("--hero", "107", "--fetch")
@@ -147,7 +194,7 @@ class HeroCLI(unittest.TestCase):
         self.payloads[matches.detail_path(60)] = detail
         result = match_discovery.search(self.topic, DAY, [720], 2, None, True)
         self.assertEqual(result["status"], "confirmed")
-        hero = matches.hero_timeline(self.topic, self.topic / "match-state-v1-60", 60, 107, False)
+        hero = matches.player_report(self.topic, self.topic / "match-state-v1-60", 60, False, hero=107)
         self.assertEqual(hero["snapshot"], result["detail"]["snapshot"])
         self.assertEqual(hero["requests"], 0)
         self.assertEqual(hero["status"], "ok")
