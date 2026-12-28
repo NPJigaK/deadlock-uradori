@@ -2,7 +2,7 @@
 """Checked hero observations, interval comparisons and net worth swings."""
 
 from bisect import bisect_left, bisect_right
-from collections import Counter
+from collections import Counter, namedtuple
 
 from match_state import (assets, clock, clock_arg, death_time, killer_slot, number, require, roster,
                          sample_time, sample_times)
@@ -207,6 +207,13 @@ def series(player, end, events, log_status, credit_gaps, window):
 
 
 def report(info, match_id, hero_id, names, *, window=None):
+    if isinstance(hero_id, str):
+        if not names:
+            return {"error": "catalog_unavailable"}
+        ids = [i for i, name in names.items() if name.casefold() == hero_id.casefold()]
+        if len(ids) != 1:
+            return {"error": "unknown_or_ambiguous_name"}
+        hero_id = ids[0]
     require(valid_asset_id(hero_id))
     sides = roster(info, match_id)
     end = info["duration_s"]
@@ -244,17 +251,18 @@ def item_definitions(catalog):
     return {row["id"]: row for row in catalog if counts[row["id"]] == 1}, "complete"
 
 
-def add_items(out, info, catalog):
-    """Merge recorded acquisitions into a successful window report in place."""
+ItemWindow = namedtuple("ItemWindow", ("candidates", "status"))
+
+
+def item_window(out, info):
+    """Select candidate (time, ID) pairs before requesting item definitions."""
     hero_id = out["hero"]["id"]
     player = next(p for p in info["players"] if valid_asset_id(p.get("hero_id")) and p["hero_id"] == hero_id)
     rows = player.get("items")
     if not isinstance(rows, list):
-        out["items_status"] = "missing" if rows is None else "invalid"
-        return
+        return ItemWindow([], "missing" if rows is None else "invalid")
     start, stop = (clock_arg(out["interval"][key]) for key in ("from", "to"))
-    definitions, status = item_definitions(catalog)
-    seen = set()
+    candidates, status = [], "complete"
     for row in rows:
         try:
             t = death_time(row, info["duration_s"])
@@ -267,6 +275,21 @@ def add_items(out, info, catalog):
         if not valid_asset_id(key):
             status = "partial"
             continue
+        candidates.append((t, key))
+    return ItemWindow(candidates, status)
+
+
+def add_items(out, selection, catalog):
+    """Classify only recorded candidates. An empty window needs no catalog."""
+    candidates, status = selection
+    if not candidates:
+        out["items_status"] = status
+        return
+    definitions, catalog_status = item_definitions(catalog)
+    if status == "complete":
+        status = catalog_status
+    seen = set()
+    for t, key in candidates:
         definition = definitions.get(key, {})
         kind, name = definition.get("type"), definition.get("name")
         if kind in ("ability", "weapon"):

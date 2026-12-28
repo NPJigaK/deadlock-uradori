@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_state import record
-from match_hero import add_items, compare, report, swings
+from match_hero import add_items, compare, item_window, report, swings
 from match_state import roster
 
 
@@ -72,7 +72,7 @@ class HeroTests(unittest.TestCase):
                    dict(id=2, type="upgrade", name="Old"), dict(id=3, type="ability", name="Skill"),
                    dict(id=4, type="weapon", name="Gun")]
         result = report(self.info, 12, 107, {}, window=(540, 720))
-        add_items(result, self.info, catalog)
+        add_items(result, item_window(result, self.info), catalog)
         self.assertEqual(result["items_status"], "complete")
         events = result["events"]
         self.assertEqual([e["time"] for e in events], ["10:00"] * 4 + ["12:00"])
@@ -87,7 +87,7 @@ class HeroTests(unittest.TestCase):
         for invalid in (True, 0, -1, 0xffffffff, 76561198000000001):
             self.target["items"] = [dict(game_time_s=601, item_id=invalid)]
             result = report(self.info, 12, 107, {}, window=(540, 720))
-            add_items(result, self.info, None)
+            add_items(result, item_window(result, self.info), None)
             self.assertEqual([e["kind"] for e in result["events"]], ["kill", "kill"])
             self.assertNotEqual(result["items_status"], "complete")
 
@@ -98,7 +98,7 @@ class HeroTests(unittest.TestCase):
         catalog = [dict(id=i, type="upgrade", name="Item") for i in (1, 2, 2)]
         catalog.append(dict(id=4, type="upgrade", name=""))
         result = report(self.info, 12, 107, {}, window=(540, 720))
-        add_items(result, self.info, catalog)
+        add_items(result, item_window(result, self.info), catalog)
         self.assertEqual(result["items_status"], "partial")
         items = [e for e in result["events"] if e["time"] == "10:10"]
         self.assertCountEqual([(e["kind"], e["item"]) for e in items],
@@ -111,19 +111,19 @@ class HeroTests(unittest.TestCase):
         for rows, status in ((None, "missing"), ({}, "invalid"), ([], "complete")):
             self.target["items"] = rows
             result = report(self.info, 12, 107, {}, window=(540, 720))
-            add_items(result, self.info, catalog)
+            add_items(result, item_window(result, self.info), catalog)
             self.assertEqual(result["items_status"], status)
             self.assertEqual(len(result["events"]), 2)
         for t in (None, True, -1, 1351, "600", 600.0):
             self.target["items"] = [{"game_time_s": t, "item_id": 1}]
             result = report(self.info, 12, 107, {}, window=(540, 720))
-            add_items(result, self.info, catalog)
+            add_items(result, item_window(result, self.info), catalog)
             self.assertEqual(result["items_status"], "partial")
             self.assertEqual(len(result["events"]), 2)
         self.target["items"] = [{"game_time_s": 601, "item_id": 1}]
         for definitions, status in ((None, "missing"), ([], "invalid"), ([{"id": True}], "invalid")):
             result = report(self.info, 12, 107, {}, window=(540, 720))
-            add_items(result, self.info, definitions)
+            add_items(result, item_window(result, self.info), definitions)
             self.assertEqual(result["items_status"], status)
             self.assertEqual(result["events"][-1], {"kind": "unclassified", "item": {"id": 1}, "time": "10:01"})
 

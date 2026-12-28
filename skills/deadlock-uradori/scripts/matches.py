@@ -3,7 +3,7 @@
 
 import argparse
 from collections import Counter
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -232,6 +232,65 @@ def state(folder, key, times, online):
     return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
 
 
+@contextmanager
+def catalog_errors(catalog):
+    """Keep usable match evidence when a catalog lookup fails."""
+    try:
+        yield
+    except api.Failure as exc:
+        catalog.setdefault("error", str(exc))
+    except (OSError, ValueError, RuntimeError):
+        catalog.setdefault("error", "catalog_unavailable")
+
+
+def item_report(topic, online, catalog, info, key, hero, window):
+    """Select by ID before touching the network. Names are optional for IDs."""
+    import asset_catalog
+    import match_hero
+
+    names, items, view, selection = {}, None, None, None
+    by_id = isinstance(hero, int)
+    if by_id:
+        view = match_hero.report(info, key, hero, {}, window=window)
+        if view["status"] != "ok":
+            return view
+        selection = match_hero.item_window(view, info)
+        # With nothing to label, reuse cached names only.
+        if not selection.candidates and not view["events"]:
+            online = False
+    else:
+        schedule = match_state.sample_times(info["duration_s"])
+        if match_hero.adjacent(schedule, *window) is None:
+            return {"status": "not_adjacent", "scheduled": list(map(match_state.clock, schedule))}
+
+    with catalog_errors(catalog), asset_catalog.catalog_version(topic, online, catalog) as (directory, client):
+        if not by_id:
+            names = asset_catalog.assets(directory, catalog, online, client, "heroes", asset_catalog.names)
+            view = match_hero.report(info, key, hero, names, window=window)
+            if view.get("status") == "ok":
+                selection = match_hero.item_window(view, info)
+        if selection and selection.candidates:
+            with catalog_errors(catalog):
+                items = asset_catalog.assets(directory, catalog, online, client, "items")
+        if by_id:
+            # Labels are optional here. After a failed GET, especially 429,
+            # only use cached names and preserve the original failure.
+            fetch = online and "error" not in catalog
+            names = asset_catalog.assets(directory, catalog, fetch, client, "heroes", asset_catalog.names)
+
+    if view is None:
+        return {"error": "catalog_unavailable"}
+    if selection is None:
+        return view
+    if by_id and names:
+        view["hero"] = match_hero.identity(hero, names)
+        for event in view["events"]:
+            if event["opponent"]:
+                event["opponent"] = match_hero.identity(event["opponent"]["id"], names)
+    match_hero.add_items(view, selection, items)
+    return view
+
+
 def player_report(topic, folder, key, online, *, hero=None, interval=None, swings=False, window=None):
     import asset_catalog
     import match_hero
@@ -255,6 +314,11 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None, swing
     if info is None:
         return result
     result["match_id"] = key
+    catalog = {"requests": 0, "sources": []}
+    if window is not None:
+        result.update(item_report(topic, online, catalog, info, key, hero, window))
+        result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
+        return result
     if swings or interval is not None:
         result.update(match_hero.swings(info, key) if swings else match_hero.compare(info, key, *interval))
         if result["status"] != "ok":
@@ -267,43 +331,16 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None, swing
         if not targets:
             return result
 
-    def personal(names):
-        selected = hero
-        if isinstance(hero, str):
-            if not names:
-                return {"error": "catalog_unavailable"}
-            ids = [i for i, name in names.items() if name.casefold() == hero.casefold()]
-            if len(ids) != 1:
-                return {"error": "unknown_or_ambiguous_name"}
-            selected = ids[0]
-        return match_hero.report(info, key, selected, names, window=window)
-
-    # Release the match lock before opening the catalog. Only the explicit
-    # item view needs both catalogs pinned to one version.
-    catalog = {"requests": 0, "sources": []}
-    names, view, items = {}, None, None
-    try:
-        if window is None:
-            need_names = swings or interval is not None or isinstance(hero, str)
-            names = asset_catalog.hero_names(topic, online and need_names, catalog)
-        else:
-            with asset_catalog.catalogs(topic, online, catalog, parse_heroes=asset_catalog.names) as bundle:
-                directory, client, names = bundle
-                view = personal(names)
-                if view.get("status") == "ok":
-                    items = asset_catalog.assets(directory, catalog, online, client, "items")
-    except api.Failure as exc:
-        catalog["error"] = str(exc)
-    except (OSError, ValueError, RuntimeError):
-        catalog["error"] = "catalog_unavailable"
+    names = {}
+    with catalog_errors(catalog):
+        need_names = swings or interval is not None or isinstance(hero, str)
+        names = asset_catalog.hero_names(topic, online and need_names, catalog)
     result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
     if swings or interval is not None:
         for target in targets:
             target.update(match_hero.identity(target["id"], names))
-        return result
-    result.update(view if view is not None else personal(names))
-    if window is not None and result.get("status") == "ok":
-        match_hero.add_items(result, info, items)
+    else:
+        result.update(match_hero.report(info, key, hero, names))
     return result
 
 

@@ -73,7 +73,7 @@ python -I -B -X utf8 scripts/matches.py TOPIC 123 --hero Silver --items 15:00 20
 ```
 
 - Read `events` in (start, stop], with `end` allowed as the last stop. Group ties (`order: unknown`). Check `interval` for kill and death counts from both sources and `log_status` for gaps. Keep contradictions visible. A later acquisition cannot explain an earlier kill. The log alone cannot show an item's activation, effect or continuous ownership.
-- Cite the match `endpoint` and the item URL in `catalog.sources` only for a successful lookup (`source` is `api` or `cache`). This view can need four GETs even by hero ID. The version identifies labels, not the patch played. At `end`, compare `end_sample` with `totals`.
+- A verified hero ID can still resolve items when hero names fail. Cite the match `endpoint` and, for items, the successful `/assets/items` entry in `catalog.sources` (`source` is `api` or `cache`). Allow up to four GETs. The version identifies labels, not the patch played. At `end`, compare `end_sample` with `totals`.
 - Only count `item` entries. `unclassified` can include abilities. Unless `items_status` is `complete`, missing entries cannot rule out an acquisition. Even complete records for this window do not establish earlier inventory. Keep useful combat records if the catalog fails.
 - If checking by hand, match the hero and interval first. Join `players[].items[].item_id` to a unique `id` of type `upgrade` in the versioned items catalog. Sort `game_time_s` alongside credited kills and deaths in `death_details`. Array order cannot break ties. Never expose raw player rows.
 

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_discovery import DAY, sources
 import match_discovery
 import matches
+import asset_catalog
 
 
 class HeroCLI(unittest.TestCase):
@@ -121,6 +122,106 @@ class HeroCLI(unittest.TestCase):
             self.assertEqual(r["requests"], 0)
             self.assertNotIn("events", r)
         self.assertEqual(self.get.call_count, 3)
+
+    def add_item_fixture(self):
+        self.payloads["/v1/assets/items?client_version=32&language=english"] = [
+            dict(id=5, type="upgrade", name="Old Gear")]
+        self.doc["match_info"]["players"][6]["items"] = [dict(item_id=5, game_time_s=601)]
+
+    def test_numeric_items_survive_unavailable_hero_names(self):
+        self.add_item_fixture()
+        heroes = "/v1/assets/heroes?client_version=32&language=english"
+        args = ("--items", "9:00", "12:00")
+        self.query("--hero", "107", "--fetch")
+        self.payloads[heroes].append(dict(id=201, name="Unrelated\nName"))
+        report = dict(requests=0, sources=[])
+        with asset_catalog.catalog_version(self.topic, True, report) as (folder, client):
+            asset_catalog.assets(folder, report, True, client, "heroes")
+            asset_catalog.assets(folder, report, True, client, "items")
+        self.get.reset_mock()
+        named = self.query("--hero", "Mo & Krill", *args, code=1)
+        self.assertEqual(named["error"], "catalog_unavailable")
+        view = self.query("--hero", "107", *args)
+        self.get.assert_not_called()
+        self.assertEqual(view["items_status"], "complete")
+        self.assertEqual(view["hero"], {"id": 107})
+        self.assertEqual(view["catalog"]["sources"][1]["source"], "cache")
+        self.assertEqual(view["interval"]["kills"]["log"], 2)
+        self.assertEqual(view["events"][-1]["item"], {"id": 5, "name": "Old Gear"})
+
+    def test_numeric_items_survive_hero_fetch_failure(self):
+        self.add_item_fixture()
+        fetch = self.get.side_effect
+
+        def fail_heroes(path, limit):
+            if path.startswith("/v1/assets/heroes?"):
+                raise matches.api.Failure("http_429")
+            return fetch(path, limit)
+
+        self.get.side_effect = fail_heroes
+        view = self.query("--hero", "107", "--items", "9:00", "12:00", "--fetch")
+        self.assertEqual(view["catalog"]["error"], "http_429")
+        self.assertEqual(view["catalog"]["sources"][1]["source"], "api")
+        self.assertIn("/heroes?", self.get.call_args.args[0])
+        self.assertEqual(view["items_status"], "complete")
+        self.assertEqual(view["events"][0]["opponent"], {"id": 101})
+        self.assertEqual(view["interval"]["kills"]["log"], 2)
+        self.assertEqual(view["events"][-1]["item"], {"id": 5, "name": "Old Gear"})
+
+    def test_numeric_items_stop_network_after_rate_limit(self):
+        self.add_item_fixture()
+        self.get.side_effect = [json.dumps(self.doc).encode(), b"[32]", matches.api.Failure("http_429")]
+        view = self.query("--hero", "107", "--items", "9:00", "12:00", "--fetch")
+        self.assertEqual(view["requests"], 3)
+        self.assertIn("/items?", self.get.call_args.args[0])
+        self.assertEqual(view["catalog"]["error"], "http_429")
+        self.assertEqual(view["events"][-1]["kind"], "unclassified")
+        self.assertEqual(view["interval"]["kills"]["log"], 2)
+
+    def test_items_skip_fetch_for_unresolved_id_or_invalid_window(self):
+        root = self.topic
+        for hero, stop, status in (("107", "9:00", "not_adjacent"), ("222", "6:00", "not_found"),
+                                   ("Silver", "9:00", "not_adjacent")):
+            with self.subTest(hero=hero):
+                self.topic = root / hero
+                self.query("--hero", "107", "--fetch")
+                self.get.reset_mock()
+                view = self.query("--hero", hero, "--items", "3:00", stop, "--fetch", code=1)
+                self.assertEqual(view["status"], status)
+                self.get.assert_not_called()
+
+    def test_skip_item_catalog_without_window_candidates(self):
+        root = self.topic
+        target = self.doc["match_info"]["players"][6]
+        for i, (hero, rows, status) in enumerate((
+            ("107", None, "missing"), ("107", [], "complete"), ("107", {}, "invalid"),
+            ("107", [dict(item_id=5, game_time_s=540)], "complete"),
+            ("Mo & Krill", [dict(item_id=True, game_time_s=601)], "partial"),
+        )):
+            with self.subTest(rows=rows):
+                self.topic = root / str(i)
+                if rows is not None:
+                    target["items"] = rows
+                view = self.query("--hero", hero, "--items", "9:00", "12:00", "--fetch")
+                self.assertEqual(view["items_status"], status)
+                self.assertEqual(view["interval"]["kills"]["log"], 2)
+                self.assertEqual(view["events"][0]["opponent"]["name"], "Silver")
+                self.assertEqual(view["requests"], 3)  # match, version, names
+
+    def test_no_events_or_item_candidates_need_no_catalog_fetch_by_id(self):
+        view = self.query("--hero", "107", "--items", "3:00", "6:00", "--fetch")
+        self.assertEqual(view["items_status"], "missing")
+        self.assertEqual(view["events"], [])
+        self.assertEqual(view["requests"], 1)
+        self.get.assert_called_once()
+
+    def test_unknown_name_survives_catalog_close_failure(self):
+        self.query("--hero", "Silver", "--fetch")
+        with patch.object(asset_catalog.api, "topic_lock") as lock:
+            lock.return_value.__exit__.side_effect = OSError("close")
+            view = self.query("--hero", "Unknown", "--items", "9:00", "12:00", code=1)
+        self.assertEqual(view["error"], "unknown_or_ambiguous_name")
+        self.assertEqual(view["catalog"]["error"], "catalog_unavailable")
 
     def test_select_by_name_and_reuse_by_id_and_team(self):
         v = self.query("--hero", "mo & krill", "--fetch")
