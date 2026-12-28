@@ -2,13 +2,13 @@
 """Checked hero observations, interval comparisons and net worth swings."""
 
 from bisect import bisect_left, bisect_right
-from collections import Counter
+from collections import Counter, namedtuple
 
-from match_state import (assets, clock, death_time, killer_slot, number, require, roster,
+from match_state import (assets, clock, clock_arg, death_time, killer_slot, number, require, roster,
                          sample_time, sample_times)
 
 
-def valid_hero_id(value):
+def valid_asset_id(value):
     return number(value) and 0 < value < 0xffffffff
 
 
@@ -158,12 +158,28 @@ def scores(schedule, rows, duplicates, events, log_status, credit_gaps):
     return samples, intervals
 
 
-def series(player, end, events, log_status, credit_gaps):
+def adjacent(schedule, start, stop):
+    if stop == "end":
+        stop = schedule[-1]
+    if number(start) and number(stop) and (start, stop) in zip(schedule, schedule[1:]):
+        return start, stop
+
+
+def order_events(events):
+    events.sort(key=lambda event: clock_arg(event["time"]))
+    counts = Counter(event["time"] for event in events)
+    for event in events:
+        if counts[event["time"]] > 1:
+            event["order"] = "unknown"
+
+
+def series(player, end, events, log_status, credit_gaps, window):
     schedule = sample_times(end)
     rows, duplicates, state = observations(player.get("stats"), lambda row: sample_time(row, schedule))
     if state == "complete" and len(rows) != len(schedule):
         state = "missing"
     samples, intervals = scores(schedule, rows, duplicates, events, log_status, credit_gaps)
+    coverage = log_status
     if credit_gaps:
         log_status = dict(log_status, kills="invalid")
     totals = {"checks": {}, "log_checks": {}}
@@ -174,32 +190,123 @@ def series(player, end, events, log_status, credit_gaps):
         totals["checks"][key] = check(value, last, total_state, sample_state)
         if key != "net_worth":
             totals["log_checks"][key] = check(value, samples[-1][key]["log"], total_state, log_status[key])
-    return {"log_status": log_status,
-            "events": [{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events],
-            "sample_status": state, "samples": samples, "totals": totals, "intervals": intervals}
+    if window is not None:
+        start, stop = window
+        events = [event for event in events if start < event[0] <= stop]
+        if any(start < t <= stop for t in credit_gaps):
+            coverage = dict(coverage, kills="invalid")
+    events = [{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events]
+    if window is None:
+        return dict(log_status=log_status, events=events, sample_status=state, samples=samples,
+                    totals=totals, intervals=intervals)
+    order_events(events)
+    out = dict(log_status=coverage, events=events, interval=intervals[schedule.index(start)])
+    if stop == end:
+        out.update(end_sample=samples[-1], totals=totals)
+    return out
 
 
-def report(info, match_id, hero_id, names):
-    require(valid_hero_id(hero_id))
+def report(info, match_id, hero_id, names, *, window=None):
+    if isinstance(hero_id, str):
+        if not names:
+            return {"error": "catalog_unavailable"}
+        ids = [i for i, name in names.items() if name.casefold() == hero_id.casefold()]
+        if len(ids) != 1:
+            return {"error": "unknown_or_ambiguous_name"}
+        hero_id = ids[0]
+    require(valid_asset_id(hero_id))
     sides = roster(info, match_id)
     end = info["duration_s"]
     out = {"match_id": match_id, "duration": clock(end), "hero": identity(hero_id, names),
            "winner": f"team{info['winning_team']}"}
     players = info["players"]
-    ids = {p["player_slot"]: p["hero_id"] for p in players if valid_hero_id(p.get("hero_id"))}
+    ids = {p["player_slot"]: p["hero_id"] for p in players if valid_asset_id(p.get("hero_id"))}
     counts = Counter(ids.values())
     if counts[hero_id] > 1:
         return dict(out, status="ambiguous")
     if not counts[hero_id]:
         return dict(out, status="not_found" if len(counts) == len(players) else "unknown")
     player = next(p for p in players if ids.get(p["player_slot"]) == hero_id)
+    if window is not None:
+        schedule = sample_times(end)
+        window = adjacent(schedule, *window)
+        if window is None:
+            return {"status": "not_adjacent", "scheduled": list(map(clock, schedule))}
     target = player["player_slot"]
     opponents = {slot: identity(value, names) for slot, value in ids.items()
                  if sides[slot] != sides[target] and counts[value] == 1}
     events, log_status, credit_gaps = events_for(players, sides, target, end, opponents)
     out.update(status="ok", team=f"team{sides[target]}")
-    out.update(series(player, end, events, log_status, credit_gaps))
+    out.update(series(player, end, events, log_status, credit_gaps, window))
     return out
+
+
+def item_definitions(catalog):
+    if catalog is None:
+        return {}, "missing"
+    if not isinstance(catalog, list) or not catalog or not all(
+            isinstance(row, dict) and valid_asset_id(row.get("id")) for row in catalog):
+        return {}, "invalid"
+    counts = Counter(row["id"] for row in catalog)
+    return {row["id"]: row for row in catalog if counts[row["id"]] == 1}, "complete"
+
+
+ItemWindow = namedtuple("ItemWindow", ("candidates", "status"))
+
+
+def item_window(out, info):
+    """Select candidate (time, ID) pairs before requesting item definitions."""
+    hero_id = out["hero"]["id"]
+    player = next(p for p in info["players"] if valid_asset_id(p.get("hero_id")) and p["hero_id"] == hero_id)
+    rows = player.get("items")
+    if not isinstance(rows, list):
+        return ItemWindow([], "missing" if rows is None else "invalid")
+    start, stop = (clock_arg(out["interval"][key]) for key in ("from", "to"))
+    candidates, status = [], "complete"
+    for row in rows:
+        try:
+            t = death_time(row, info["duration_s"])
+        except ValueError:
+            status = "partial"
+            continue
+        if not start < t <= stop:
+            continue
+        key = row.get("item_id")
+        if not valid_asset_id(key):
+            status = "partial"
+            continue
+        candidates.append((t, key))
+    return ItemWindow(candidates, status)
+
+
+def add_items(out, selection, catalog):
+    """Classify only recorded candidates. An empty window needs no catalog."""
+    candidates, status = selection
+    if not candidates:
+        out["items_status"] = status
+        return
+    definitions, catalog_status = item_definitions(catalog)
+    if status == "complete":
+        status = catalog_status
+    seen = set()
+    for t, key in candidates:
+        definition = definitions.get(key, {})
+        kind, name = definition.get("type"), definition.get("name")
+        if kind in ("ability", "weapon"):
+            continue
+        if (t, key) in seen:
+            status = "partial"
+            continue
+        seen.add((t, key))
+        if kind == "upgrade" and isinstance(name, str) and len(name) <= 100 and name.strip() and name.isprintable():
+            event = {"kind": "item", "item": {"id": key, "name": name}}
+        else:
+            event = {"kind": "unclassified", "item": {"id": key}}
+            if status == "complete":
+                status = "partial"
+        out["events"].append(dict(event, time=clock(t)))
+    out["items_status"] = status
+    order_events(out["events"])
 
 
 COUNTERS = ("assists", "neutral_kills", "creep_kills", "player_damage")
@@ -223,7 +330,7 @@ def leaders(rows, incomplete_logs):
 
 def distinct_heroes(players):
     ids = [p.get("hero_id") for p in players]
-    return all(map(valid_hero_id, ids)) and len(set(ids)) == len(players)
+    return all(map(valid_asset_id, ids)) and len(set(ids)) == len(players)
 
 
 def end_assets(player, row, duplicate):
@@ -302,10 +409,10 @@ def compare(info, match_id, start, stop):
     sides = roster(info, match_id)
     end = info["duration_s"]
     schedule = sample_times(end)
-    if stop == "end":
-        stop = end
-    if (start, stop) not in zip(schedule, schedule[1:]):
+    pair = adjacent(schedule, start, stop)
+    if pair is None:
         return {"status": "not_adjacent", "scheduled": list(map(clock, schedule))}
+    start, stop = pair
     players = info["players"]
     if not distinct_heroes(players):
         return {"status": "ambiguous_roster"}

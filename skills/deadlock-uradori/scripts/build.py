@@ -98,7 +98,8 @@ def generate(topic, plan, online, report, *, inspect_hero=None, guide_file=None)
         plan = {"hero": inspect_hero}
     if guide_file and "routes" not in plan:
         raise ValueError("a purchase guide needs explicit routes")
-    with asset_catalog.catalogs(topic, online, report, plan.get("client")) as (folder, client, heroes):
+    with asset_catalog.catalog_version(topic, online, report, plan.get("client")) as (folder, client):
+        heroes = asset_catalog.assets(folder, report, online, client, "heroes")
         hero = build_plan.resolve_hero(plan["hero"], heroes)
         if inspect_hero is not None:
             items = asset_catalog.assets(folder, report, online, client, "items")

@@ -3,7 +3,7 @@
 
 import argparse
 from collections import Counter
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -51,8 +51,8 @@ def match_id(text):
 def hero_arg(text):
     text = text.strip()
     if re.fullmatch(r"[1-9][0-9]{0,9}", text):
-        from match_hero import valid_hero_id
-        if valid_hero_id(int(text)):
+        from match_hero import valid_asset_id
+        if valid_asset_id(int(text)):
             return int(text)
     if not text.isprintable() or len(text) > 100 or not any(c.isalpha() for c in text):
         raise argparse.ArgumentTypeError("expected an English hero name or positive hero ID")
@@ -232,7 +232,66 @@ def state(folder, key, times, online):
     return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
 
 
-def player_report(topic, folder, key, online, *, hero=None, interval=None, swings=False):
+@contextmanager
+def catalog_errors(catalog):
+    """Keep usable match evidence when a catalog lookup fails."""
+    try:
+        yield
+    except api.Failure as exc:
+        catalog.setdefault("error", str(exc))
+    except (OSError, ValueError, RuntimeError):
+        catalog.setdefault("error", "catalog_unavailable")
+
+
+def item_report(topic, online, catalog, info, key, hero, window):
+    """Select by ID before touching the network. Names are optional for IDs."""
+    import asset_catalog
+    import match_hero
+
+    names, items, view, selection = {}, None, None, None
+    by_id = isinstance(hero, int)
+    if by_id:
+        view = match_hero.report(info, key, hero, {}, window=window)
+        if view["status"] != "ok":
+            return view
+        selection = match_hero.item_window(view, info)
+        # With nothing to label, reuse cached names only.
+        if not selection.candidates and not view["events"]:
+            online = False
+    else:
+        schedule = match_state.sample_times(info["duration_s"])
+        if match_hero.adjacent(schedule, *window) is None:
+            return {"status": "not_adjacent", "scheduled": list(map(match_state.clock, schedule))}
+
+    with catalog_errors(catalog), asset_catalog.catalog_version(topic, online, catalog) as (directory, client):
+        if not by_id:
+            names = asset_catalog.assets(directory, catalog, online, client, "heroes", asset_catalog.names)
+            view = match_hero.report(info, key, hero, names, window=window)
+            if view.get("status") == "ok":
+                selection = match_hero.item_window(view, info)
+        if selection and selection.candidates:
+            with catalog_errors(catalog):
+                items = asset_catalog.assets(directory, catalog, online, client, "items")
+        if by_id:
+            # Labels are optional here. After a failed GET, especially 429,
+            # only use cached names and preserve the original failure.
+            fetch = online and "error" not in catalog
+            names = asset_catalog.assets(directory, catalog, fetch, client, "heroes", asset_catalog.names)
+
+    if view is None:
+        return {"error": "catalog_unavailable"}
+    if selection is None:
+        return view
+    if by_id and names:
+        view["hero"] = match_hero.identity(hero, names)
+        for event in view["events"]:
+            if event["opponent"]:
+                event["opponent"] = match_hero.identity(event["opponent"]["id"], names)
+    match_hero.add_items(view, selection, items)
+    return view
+
+
+def player_report(topic, folder, key, online, *, hero=None, interval=None, swings=False, window=None):
     import asset_catalog
     import match_hero
 
@@ -255,6 +314,11 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None, swing
     if info is None:
         return result
     result["match_id"] = key
+    catalog = {"requests": 0, "sources": []}
+    if window is not None:
+        result.update(item_report(topic, online, catalog, info, key, hero, window))
+        result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
+        return result
     if swings or interval is not None:
         result.update(match_hero.swings(info, key) if swings else match_hero.compare(info, key, *interval))
         if result["status"] != "ok":
@@ -267,31 +331,16 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None, swing
         if not targets:
             return result
 
-    # Never hold the match lock during name resolution. Numeric selectors
-    # can use a warm catalog but must not require another request.
-    catalog = {"requests": 0, "sources": []}
-    try:
+    names = {}
+    with catalog_errors(catalog):
         need_names = swings or interval is not None or isinstance(hero, str)
         names = asset_catalog.hero_names(topic, online and need_names, catalog)
-    except api.Failure as exc:
-        catalog["error"] = str(exc)
-        names = {}
-    except (OSError, ValueError, RuntimeError):
-        catalog["error"] = "catalog_unavailable"
-        names = {}
     result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
     if swings or interval is not None:
         for target in targets:
             target.update(match_hero.identity(target["id"], names))
-        return result
-    if isinstance(hero, str):
-        if not names:
-            return dict(result, error="catalog_unavailable")
-        matches = [i for i, name in names.items() if name.casefold() == hero.casefold()]
-        if len(matches) != 1:
-            return dict(result, error="unknown_or_ambiguous_name")
-        hero = matches[0]
-    result.update(match_hero.report(info, key, hero, names))
+    else:
+        result.update(match_hero.report(info, key, hero, names))
     return result
 
 
@@ -368,6 +417,8 @@ def main():
     view.add_argument("--details", action="store_true", help="include match records and per-ID errors")
     view.add_argument("--hero", type=hero_arg, metavar="NAME_OR_ID", action="append",
                       help="one public ID only: personal net worth and kill/death timeline")
+    parser.add_argument("--items", type=match_state.clock_arg, nargs=2, action="append",
+                        metavar=("START", "STOP"), help="with --hero: item and combat events between adjacent samples")
     view.add_argument("--interval", type=match_state.clock_arg, nargs=2, action="append",
                       metavar=("START", "STOP"), help="compare 12 heroes between consecutive samples")
     view.add_argument("--swings", action="store_true", help="find net worth lead changes and heroes to review")
@@ -379,10 +430,13 @@ def main():
         parser.error("specify one hero")
     if args.at and len(args.at) > 12:
         parser.error("--at accepts up to 12 times")
-    if args.interval:
-        start, stop = args.interval[0]
-        if len(args.interval) != 1 or start == "end" or (stop != "end" and stop <= start):
-            parser.error("--interval needs one increasing pair of game times")
+    if args.items and not args.hero:
+        parser.error("--items requires --hero")
+    pair = args.items or args.interval
+    if pair:
+        start, stop = pair[0]
+        if len(pair) != 1 or start == "end" or (stop != "end" and stop <= start):
+            parser.error("specify one increasing pair of game times")
     if len(args.ids) > 180:
         parser.error("split requests into groups of at most 180 IDs")
     try:
@@ -391,6 +445,7 @@ def main():
         if args.hero or args.interval or args.swings:
             report = player_report(topic, folder, args.ids[0], args.fetch,
                                    hero=args.hero[0] if args.hero else None,
+                                   window=args.items[0] if args.items else None,
                                    interval=args.interval[0] if args.interval else None, swings=args.swings)
         else:
             with cache_lock(topic, folder, args.fetch):

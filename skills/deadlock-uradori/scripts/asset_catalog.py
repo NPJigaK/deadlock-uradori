@@ -114,7 +114,7 @@ def assets(folder, report, online, client, kind, parse=catalog):
 
 
 @contextmanager
-def catalogs(topic, online, report, client=None, *, parse_heroes=catalog):
+def catalog_version(topic, online, report, client=None):
     """Hold one lock across version selection and all reads for that version."""
     folder = topic / "build-v1"
     if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
@@ -132,11 +132,10 @@ def catalogs(topic, online, report, client=None, *, parse_heroes=catalog):
             raise ValueError("unsupported client version")
         report["client"] = client
 
-        heroes = assets(folder, report, online, client, "heroes", parse_heroes)
-        yield folder, client, heroes
+        yield folder, client
 
 
 def hero_names(topic, online, report):
     """Include historical heroes regardless of their current selection status."""
-    with catalogs(topic, online, report, parse_heroes=names) as (_, _, heroes):
-        return heroes
+    with catalog_version(topic, online, report) as (folder, client):
+        return assets(folder, report, online, client, "heroes", names)
