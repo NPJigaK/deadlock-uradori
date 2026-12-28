@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_state import record
-from match_hero import compare, report
+from match_hero import compare, report, swings
 from match_state import roster
 
 
@@ -338,6 +338,92 @@ class IntervalTests(unittest.TestCase):
         for bad in (101, None, True, [], 0xffffffff):
             self.target["hero_id"] = bad
             self.assertEqual(self.query(), {"status": "ambiguous_roster"})
+
+
+class SwingTests(unittest.TestCase):
+    def setUp(self):
+        self.info = record()["match_info"]
+        self.players = self.info["players"]
+        for player in self.players:
+            player["hero_id"] = 100 + player["player_slot"]
+            del player["death_details"]
+
+    def test_lead_changes_through_tie_and_shared_maxima(self):
+        for index, start, gain in ((0, 0, 72), (6, 1, 36), (6, 2, 18), (7, 2, 18),
+                                   (0, 3, 72), (6, 4, 72)):
+            player = self.players[index]
+            for sample in player["stats"][start:]:
+                sample["net_worth"] += gain
+            player["net_worth"] += gain
+        self.players.reverse()
+        result = swings(self.info, 12)
+        self.assertEqual((result["status"], result["winner"], result["end_check"]),
+                         ("ok", "team1", "agrees"))
+        points = result["points"]
+        self.assertEqual([p["gap"] for p in points], [-36, 0, 36, -36, 36, 36, 36])
+        self.assertEqual([p["change"] for p in points], [None, 36, 36, -72, 72, 0, 0])
+        self.assertEqual([p["time"] for p in points if p.get("overtake")], ["9:00", "12:00", "15:00"])
+        self.assertEqual([p["time"] for p in points if p.get("largest")], ["12:00", "15:00"])
+        self.assertEqual((points[2]["gain"], points[2]["heroes"]), (18, [{"id": 107}, {"id": 108}]))
+        self.assertEqual((points[3]["gaining_team"], points[3]["heroes"]), ("team0", [{"id": 101}]))
+        for point in (points[0], points[-1]):
+            self.assertFalse({"gaining_team", "gain", "heroes"} & point.keys())
+
+    def test_missing_or_duplicate_sample_breaks_both_intervals(self):
+        samples = self.players[0]["stats"]
+        for sample in samples[2:]:
+            sample["net_worth"] += 40
+        self.players[0]["net_worth"] += 40
+        samples.append(dict(samples[1]))
+        samples[4].pop("net_worth")
+        points = swings(self.info, 12)["points"]
+        self.assertEqual([p["gap"] for p in points], [36, None, -4, -4, None, -4, -4])
+        self.assertEqual([p["change"] for p in points], [None, None, None, 0, None, None, 0])
+        self.assertFalse(any(p.get("overtake") for p in points))
+        self.assertFalse(any(p.get("largest") for p in points))
+
+    def test_gaining_side_can_also_lose_net_worth(self):
+        self.info["winning_team"] = 0
+        for player in self.players:
+            loss = 10 if player["team"] == 0 else 1
+            for sample in player["stats"][1:]:
+                sample["net_worth"] -= loss
+            player["net_worth"] -= loss
+        point = swings(self.info, 12)["points"][1]
+        self.assertEqual((point["change"], point["gaining_team"], point["gain"]), (-54, "team1", -1))
+        self.assertEqual(point["heroes"], [{"id": i} for i in range(107, 113)])
+
+    def test_unverified_end_excluded_even_if_totals_cancel(self):
+        first, second = self.players[:2]
+        first["stats"][-1]["net_worth"] += 90
+        for status, first_total, second_total in (("conflict", 192, 101), ("missing", 191, None),
+                                                  ("invalid", 191, True)):
+            with self.subTest(status=status):
+                first["net_worth"] = first_total
+                second["net_worth"] = second_total
+                result = swings(self.info, 12)
+                self.assertEqual(result["end_check"], status)
+                self.assertEqual(result["points"][-1]["time"], "20:00")
+                end = result["unverified_end"]
+                self.assertEqual((end["time"], end["gap"], end["change"]), ("22:30", -54, -90))
+                self.assertNotIn("largest", end)
+
+    def test_only_possible_pair_is_unverified(self):
+        for player in self.players:
+            player["stats"] = player["stats"][-2:]
+        self.players[0]["stats"][-1]["net_worth"] += 100
+        result = swings(self.info, 12)
+        self.assertTrue(all(p["change"] is None for p in result["points"]))
+        self.assertTrue(result["unverified_end"]["overtake"])
+        self.assertNotIn("largest", result["unverified_end"])
+
+    def test_unusable_roster_or_no_pairs(self):
+        self.players[0]["hero_id"] = 102
+        self.assertEqual(swings(self.info, 12)["status"], "ambiguous_roster")
+        self.players[0]["hero_id"] = 101
+        for player in self.players:
+            player["stats"] = player["stats"][:1]
+        self.assertEqual(swings(self.info, 12)["status"], "no_paired_samples")
 
 
 if __name__ == "__main__":
