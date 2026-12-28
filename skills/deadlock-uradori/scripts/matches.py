@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Read public match headers, team snapshots or a hero's timeline in a private topic."""
+"""Read public match headers, team snapshots, hero timelines or interval comparisons."""
 
 import argparse
 from collections import Counter
@@ -232,7 +232,7 @@ def state(folder, key, times, online):
     return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
 
 
-def hero_timeline(topic, folder, key, hero, online):
+def player_report(topic, folder, key, online, *, hero=None, interval=None):
     import asset_catalog
     import match_hero
 
@@ -254,19 +254,29 @@ def hero_timeline(topic, folder, key, hero, online):
     info = result.pop("info", None)
     if info is None:
         return result
+    result["match_id"] = key
+    if interval is not None:
+        result.update(match_hero.compare(info, key, *interval))
+        if result["status"] != "ok":
+            return result
 
     # Never hold the match lock during name resolution. Numeric selectors
     # can use a warm catalog but must not require another request.
     catalog = {"requests": 0, "sources": []}
     try:
-        names = asset_catalog.hero_names(topic, online and isinstance(hero, str), catalog)
+        need_names = interval is not None or isinstance(hero, str)
+        names = asset_catalog.hero_names(topic, online and need_names, catalog)
     except api.Failure as exc:
         catalog["error"] = str(exc)
         names = {}
     except (OSError, ValueError, RuntimeError):
         catalog["error"] = "catalog_unavailable"
         names = {}
-    result.update(match_id=key, catalog=catalog, requests=result["requests"] + catalog["requests"])
+    result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
+    if interval is not None:
+        for row in result["rows"]:
+            row["hero"] = match_hero.identity(row["hero"]["id"], names)
+        return result
     if isinstance(hero, str):
         if not names:
             return dict(result, error="catalog_unavailable")
@@ -345,24 +355,35 @@ def main():
     parser.add_argument("topic", type=Path, help="private working directory outside the skill")
     parser.add_argument("ids", type=match_id, nargs="+", help="up to 180 public match IDs")
     parser.add_argument("--fetch", action="store_true", help="GET missing data from Deadlock API")
-    parser.add_argument("--at", nargs="+", action="extend", type=match_state.clock_arg, metavar="M:SS",
-                        help="one public ID only: up to 12 game times or end, inclusive")
-    parser.add_argument("--details", action="store_true", help="include match records and per-ID errors")
-    parser.add_argument("--hero", type=hero_arg, metavar="NAME_OR_ID", action="append",
-                        help="one public ID only: personal net worth and kill/death timeline")
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--at", nargs="+", action="extend", type=match_state.clock_arg, metavar="M:SS",
+                      help="one public ID only: up to 12 game times or end, inclusive")
+    view.add_argument("--details", action="store_true", help="include match records and per-ID errors")
+    view.add_argument("--hero", type=hero_arg, metavar="NAME_OR_ID", action="append",
+                      help="one public ID only: personal net worth and kill/death timeline")
+    view.add_argument("--interval", type=match_state.clock_arg, nargs=2, action="append",
+                      metavar=("START", "STOP"), help="compare 12 heroes between consecutive samples")
     args = parser.parse_args()
-    if args.hero and (len(args.hero) != 1 or len(args.ids) != 1 or args.at or args.details):
-        parser.error("--hero needs one hero, one match ID and no --at or --details")
-    if args.at and (len(args.ids) != 1 or len(args.at) > 12 or args.details):
-        parser.error("--at needs one ID, up to 12 times and no --details")
+    single = args.at or args.hero or args.interval
+    if single and len(args.ids) != 1:
+        parser.error("--at, --hero and --interval each need one match ID")
+    if args.hero and len(args.hero) != 1:
+        parser.error("specify one hero")
+    if args.at and len(args.at) > 12:
+        parser.error("--at accepts up to 12 times")
+    if args.interval:
+        start, stop = args.interval[0]
+        if len(args.interval) != 1 or start == "end" or (stop != "end" and stop <= start):
+            parser.error("--interval needs one increasing pair of game times")
     if len(args.ids) > 180:
         parser.error("split requests into groups of at most 180 IDs")
     try:
         topic = args.topic.resolve()
-        single = args.at or args.hero
         folder = topic / (f"match-state-v1-{args.ids[0]}" if single else "match-info-v1")
-        if args.hero:
-            report = hero_timeline(topic, folder, args.ids[0], args.hero[0], args.fetch)
+        if args.hero or args.interval:
+            report = player_report(topic, folder, args.ids[0], args.fetch,
+                                   hero=args.hero[0] if args.hero else None,
+                                   interval=args.interval[0] if args.interval else None)
         else:
             with cache_lock(topic, folder, args.fetch):
                 if args.at:

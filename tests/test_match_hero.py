@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_state import record
-from match_hero import report
+from match_hero import compare, report
 from match_state import roster
 
 
@@ -241,6 +241,103 @@ class HeroTests(unittest.TestCase):
         self.assertEqual(result["totals"]["checks"]["net_worth"], "invalid")
         self.assertNotIn("private", json.dumps(result))
         self.assertEqual(result["samples"][3]["kills"]["check"], "agrees")
+
+
+class IntervalTests(unittest.TestCase):
+    def setUp(self):
+        self.info = record()["match_info"]
+        self.players = self.info["players"]
+        for p in self.players:
+            p.update(hero_id=100+p["player_slot"], account_id=987654321, name="private")
+            for r in p["stats"]:
+                r.update(assists=0, neutral_kills=0, creep_kills=0, player_damage=0)
+        self.target = self.players[6]
+
+    def query(self, a=540, b=720):
+        return compare(self.info, 12, a, b)
+
+    def test_deltas_ties_order_and_privacy(self):
+        self.target["stats"][3].update(net_worth=52, assists=3, player_damage=200)
+        for p in self.players[:2]:
+            p["stats"][2].update(neutral_kills=10, creep_kills=7)
+            p["stats"][3].update(neutral_kills=30, creep_kills=14)
+        result = self.query()
+        self.players.reverse()
+        self.target["stats"].reverse()
+        self.assertEqual(self.query(), result)
+        self.assertEqual(result["leaders"]["neutral_kills"], {"value": 20, "hero_ids": [101, 102]})
+        self.assertEqual(result["leaders"]["creep_kills"]["value"], 7)
+        self.assertEqual(result["leaders"]["assists"], {"value": 3, "hero_ids": [107]})
+        self.assertEqual(result["rows"][6]["net_worth"], -55)
+        self.assertEqual(result["rows"][6]["player_damage"], 200)
+        for text in ("private", "987654321", "slot", "account_id", "death_details"):
+            self.assertNotIn(text, json.dumps(result))
+
+    def test_leader_overlap_and_count_disagreement(self):
+        self.players[7]["stats"][3]["kills"] = 2
+        kills = self.query()["leaders"]["kills"]
+        self.assertEqual(kills["sample"], {"value": 2, "hero_ids": [107, 108]})
+        self.assertEqual(kills["log"], {"value": 2, "hero_ids": [107]})
+        self.target["stats"][3]["kills"] = 3
+        kills = self.query()["leaders"]["kills"]
+        self.assertEqual(kills["sample"], {"value": 3, "hero_ids": [107]})
+        self.assertEqual(kills["log"], {"value": 2, "hero_ids": [107]})
+
+    def test_gap_scope_and_full_tie(self):
+        self.players[3]["death_details"] = [{"game_time_s": 900}]
+        self.assertEqual(self.query()["leaders"]["kills"]["log"]["value"], 2)
+        during = self.query(720, 900)["leaders"]["kills"]
+        self.assertIsNone(during["log"])
+        self.assertEqual(during["sample"], {"value": 1, "hero_ids": [107]})
+        after = self.query(900, 1200)
+        self.assertEqual(after["rows"][6]["kills"]["check"], "only_delta_agrees")
+        self.assertEqual(after["leaders"]["kills"]["log"], {"value": 0, "hero_ids": list(range(101, 113))})
+
+    def test_incomplete_fields_do_not_rank_partial_counts(self):
+        del self.players[0]["death_details"]
+        self.target["stats"][2]["assists"] = 1
+        self.target["stats"][3].update(player_damage=True, creep_kills=17)
+        self.assertEqual(self.query()["rows"][6]["kills"], {"sample": 2, "log": 1, "check": "missing"})
+        result = self.query()["leaders"]
+        for key in ("kills", "deaths"):
+            self.assertIsNone(result[key]["log"])
+        self.assertEqual(result["kills"]["sample"], {"value": 2, "hero_ids": [107]})
+        for key in ("player_damage", "assists"):
+            self.assertIsNone(result[key])
+        self.assertEqual(result["creep_kills"], {"value": 17, "hero_ids": [107]})
+
+    def test_missing_sample_keeps_complete_log_but_never_ranks_partial_logs(self):
+        del self.target["stats"][3]["kills"]
+        self.assertEqual(self.query()["leaders"]["kills"],
+                         {"sample": None, "log": {"value": 2, "hero_ids": [107]}})
+        self.players[0]["death_details"] = [{}]
+        self.assertEqual(self.query()["leaders"]["kills"], {"sample": None, "log": None})
+
+    def test_missing_and_duplicate_observations(self):
+        for p in self.players:
+            p["stats"].pop(3)
+        self.assertEqual(self.query()["status"], "no_paired_samples")
+        self.assertEqual(self.query(540, 900)["status"], "not_adjacent")
+        self.target["stats"].append(dict(self.target["stats"][2]))
+        partial = self.query(360, 540)
+        self.assertEqual(partial["rows"][6]["kills"]["check"], "invalid")
+        self.assertIsNone(partial["leaders"]["net_worth"])
+        self.assertEqual(partial["rows"][0]["net_worth"], 0)
+
+    def test_no_final_total_substitution(self):
+        self.target["net_worth"] = 1000
+        row = self.query(1200, "end")["rows"][6]
+        self.assertEqual(row["net_worth"], 0)
+        self.assertEqual((row["end_check"], row["end_sample"], row["final_total"]), ("conflict", 107, 1000))
+        self.target["stats"].pop()
+        result = self.query(1200, "end")
+        self.assertIsNone(result["leaders"]["net_worth"])
+        self.assertEqual(result["rows"][6]["end_check"], "missing")
+
+    def test_reject_ambiguous_or_unusable_roster(self):
+        for bad in (101, None, True, [], 0xffffffff):
+            self.target["hero_id"] = bad
+            self.assertEqual(self.query(), {"status": "ambiguous_roster"})
 
 
 if __name__ == "__main__":

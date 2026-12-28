@@ -88,6 +88,8 @@ Python がなくても、エージェントが公開情報を調べ、根拠を�
 
 公開ランク試合の ID とヒーロー名を添えて「20分以降、Gravesは誰を倒して、誰に倒された？ 純資産はどれだけ増えた？」と聞けます。[個人の試合記録](skills/deadlock-uradori/references/matches.md#one-heros-timeline)から時刻と相手を調べ、死亡明細と累計の数字が食い違う場合は両方を示します。
 
+誰の視点で見返すか迷ったら、試合 ID と「15〜20分で純資産が一番伸びたのは誰？ 中立クリープの撃破数もその人が最多？」のように聞いてください。連続する2つの記録時点の間で[12人の変化を比較](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval)できます。
+
 ## 見落としの報告を歓迎します
 
 [Issue](https://github.com/NPJigaK/deadlock-uradori/issues) に質問、対象時期やパッチ、見落とした点、公開情報のリンクや架空の再現例をお寄せください。失敗した検索、現地語の通称、たどり着けなかった資料、誤った前提も重要な手がかりです。個人のアカウント情報、試合履歴、認証情報、調査ログの全文、非公開の映像は含めないでください。
