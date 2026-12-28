@@ -141,6 +141,52 @@ class HeroTests(unittest.TestCase):
         del self.target["death_details"]
         self.assertEqual(self.query()["log_status"]["deaths"], "missing")
 
+    def test_late_unknown_credit_does_not_invalidate_earlier_kills(self):
+        self.players[3]["death_details"] = [{"game_time_s": 1320}]
+        result = self.query()
+        self.assertEqual(result["intervals"][2]["kills"], {"sample": 2, "log": 2, "check": "agrees"})
+        self.assertEqual(result["samples"][-2]["kills"]["check"], "agrees")
+        self.assertEqual(result["samples"][-1]["kills"]["check"], "invalid")
+        self.assertEqual(result["intervals"][-1]["kills"]["check"], "invalid")
+        self.assertEqual(result["log_status"], {"kills": "invalid", "deaths": "complete"})
+        self.assertEqual(result["totals"]["log_checks"], {"kills": "invalid", "deaths": "agrees"})
+        self.assertEqual(result["totals"]["checks"]["kills"], "agrees")
+
+    def test_unknown_credit_at_boundaries_and_between_gaps(self):
+        self.players[3]["death_details"] = [
+            {"game_time_s": 540, "killer_player_slot": 4},  # self-death
+            {"game_time_s": 900, "killer_player_slot": True},
+        ]
+        result = self.query()
+        self.assertEqual([s["kills"]["check"] for s in result["samples"]],
+                         ["agrees", "agrees"] + ["invalid"] * 5)
+        self.assertEqual([s["kills"]["check"] for s in result["intervals"]],
+                         ["agrees", "invalid", "only_delta_agrees", "invalid",
+                          "only_delta_agrees", "only_delta_agrees"])
+        self.rows[3]["kills"] = 1
+        self.assertEqual(self.query()["intervals"][2]["kills"]["check"], "conflict")
+        self.rows[3]["kills"] = None
+        self.assertEqual(self.query()["intervals"][2]["kills"]["check"], "missing")
+        self.rows[3]["kills"] = True
+        self.assertEqual(self.query()["intervals"][2]["kills"]["check"], "invalid")
+
+    def test_unknown_credit_does_not_clear_unbounded_log_gaps(self):
+        self.players[3]["death_details"] = [{"game_time_s": 540}]
+        for rows, status in ((None, "missing"), ([{}], "invalid")):
+            self.players[4]["death_details"] = rows
+            intervals = self.query()["intervals"]
+            self.assertEqual(intervals[0]["kills"]["check"], status)
+            self.assertEqual(intervals[1]["kills"]["check"], "invalid")
+            self.assertEqual(intervals[2]["kills"]["check"], status)
+
+    def test_unknown_credit_at_zero_and_end(self):
+        self.players[3]["death_details"] = [{"game_time_s": 0}, {"game_time_s": 1350}]
+        result = self.query()
+        self.assertEqual(result["samples"][0]["kills"]["check"], "invalid")
+        self.assertEqual([s["kills"]["check"] for s in result["intervals"]],
+                         ["only_delta_agrees"] * 5 + ["invalid"])
+        self.assertTrue(all(s["deaths"]["check"] == "agrees" for s in result["intervals"]))
+
     def test_bad_attribution_and_duplicate_times(self):
         row = self.players[0]["death_details"][0]
         for invalid in (True, 1.0, 2, 1, 13, -1, None):
@@ -153,9 +199,13 @@ class HeroTests(unittest.TestCase):
         result = self.query()
         self.assertEqual(result["log_status"]["kills"], "invalid")
         self.assertEqual(result["samples"][-1]["kills"]["log"], 2)
+
+    def test_self_death_has_no_opponent(self):
         self.target["death_details"] = [{"game_time_s": 1, "killer_player_slot": 7}]
-        self.assertEqual(self.query()["events"][0]["kind"], "self_death")
-        self.assertEqual(self.query()["samples"][0]["deaths"]["log"], 1)
+        result = self.query(names={107: "Silver"})
+        self.assertEqual(result["events"][0], {"time": "0:01", "kind": "self_death", "opponent": None})
+        self.assertEqual(result["samples"][0]["deaths"]["log"], 1)
+        self.assertEqual(result["samples"][0]["kills"]["log"], 0)
 
     def test_bad_times_and_unresolved_credit_preserve_valid_deaths(self):
         self.target["death_details"] = [

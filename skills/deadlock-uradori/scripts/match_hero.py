@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 """A single hero's observed assets, cumulative scores and death records."""
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import Counter
 
 from match_state import (clock, death_time, killer_slot, number, require, roster,
@@ -44,6 +44,7 @@ def observations(rows, timestamp):
 
 def events_for(players, sides, target, end, opponents):
     events = []
+    credit_gaps = []
     status = {"kills": "complete", "deaths": "complete"}
     for player in players:
         victim = player["player_slot"]
@@ -71,11 +72,11 @@ def events_for(players, sides, target, end, opponents):
                 kind, opponent = "kill", opponents.get(victim)
             else:
                 if killer is None or killer == victim:
-                    status["kills"] = "invalid"
+                    credit_gaps.append(t)
                 continue
             events.append((t, kind, opponent))
     events.sort(key=lambda event: event[0])
-    return events, status
+    return events, status, credit_gaps
 
 
 def measure(row, key, duplicate=False):
@@ -119,7 +120,21 @@ def interval(left, right):
     return result
 
 
-def series(player, end, events, log_status):
+def mark_credit_gaps(schedule, samples, intervals, credit_gaps):
+    # A gap affects all later cumulative checks but only its own (start, end] change.
+    affected = {bisect_left(schedule, t) for t in credit_gaps}
+    first = min(affected)
+    for point in samples[first:]:
+        point["kills"]["check"] = "invalid"
+    for i, change in enumerate(intervals, 1):
+        kills = change["kills"]
+        if i in affected:
+            kills["check"] = "invalid"
+        elif i > first and kills["check"] == "agrees":
+            kills["check"] = "only_delta_agrees"
+
+
+def series(player, end, events, log_status, credit_gaps):
     schedule = sample_times(end)
     rows, duplicates, state = observations(player.get("stats"), lambda row: sample_time(row, schedule))
     if state == "complete" and len(rows) != len(schedule):
@@ -140,6 +155,11 @@ def series(player, end, events, log_status):
             point[key] = {"sample": value, "log": count,
                           "check": check(value, count, score_state, log_status[key])}
         samples.append(point)
+    # Compare changes before marking cumulative counts with uncertain kill credit.
+    intervals = [interval(a, b) for a, b in zip(samples, samples[1:])]
+    if credit_gaps:
+        mark_credit_gaps(schedule, samples, intervals, credit_gaps)
+        log_status = dict(log_status, kills="invalid")
     totals = {"checks": {}, "log_checks": {}}
     for key in ("net_worth", "kills", "deaths"):
         value, total_state = measure(player, key)
@@ -148,8 +168,9 @@ def series(player, end, events, log_status):
         totals["checks"][key] = check(value, last, total_state, sample_state)
         if key in times:
             totals["log_checks"][key] = check(value, len(times[key]), total_state, log_status[key])
-    return {"sample_status": state, "samples": samples, "totals": totals,
-            "intervals": [interval(a, b) for a, b in zip(samples, samples[1:])]}
+    return {"log_status": log_status,
+            "events": [{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events],
+            "sample_status": state, "samples": samples, "totals": totals, "intervals": intervals}
 
 
 def report(info, match_id, hero_id, names):
@@ -168,9 +189,8 @@ def report(info, match_id, hero_id, names):
     player = next(p for p in players if ids.get(p["player_slot"]) == hero_id)
     target = player["player_slot"]
     opponents = {slot: identity(value, names) for slot, value in ids.items()
-                 if counts[value] == 1}
-    events, log_status = events_for(players, sides, target, end, opponents)
-    out.update(status="ok", team=f"team{sides[target]}", log_status=log_status,
-               events=[{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events])
-    out.update(series(player, end, events, log_status))
+                 if sides[slot] != sides[target] and counts[value] == 1}
+    events, log_status, credit_gaps = events_for(players, sides, target, end, opponents)
+    out.update(status="ok", team=f"team{sides[target]}")
+    out.update(series(player, end, events, log_status, credit_gaps))
     return out
