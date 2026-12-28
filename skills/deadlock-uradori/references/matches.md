@@ -22,6 +22,21 @@ Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), us
 - `none_in_sample` means all 60 are excluded. One failed condition suffices even if another metric conflicts. For `no_verified_example`, give the unresolved count. Neither conclusion covers other matches.
 - Exit 1 means the sample or detail was unavailable, could not be saved, or disagreed on required evidence. For `detail_unavailable`, check the error or field statuses. Missing evidence does not establish disagreement. Exit 2 indicates a usage, cache access or lock error. Do not keep retrying.
 
+## One hero's timeline
+
+For one public normal ranked match, replace Silver with the English hero name (quote multiword names) or numeric hero ID. Reuse the same private TOPIC after discovery or a team lookup. Omit `--fetch` to stay offline.
+
+```bash
+python -I -B -X utf8 scripts/matches.py TOPIC 123 --hero Silver --fetch
+```
+
+- Cite `endpoint`. Check `status` before using the result. Only `ok` identifies the requested hero. An incomplete roster, ambiguous selection or unavailable catalog cannot prove absence. Do not substitute a pregame pick or a player at the same array index.
+- Read `events` for recorded times and opponents. Same-second events have no known order. A death without credit adds no kill. A null opponent is unresolved. Check `log_status` for kills and deaths separately. With incomplete logs, counts cover the usable entries only.
+- `samples` are cumulative. `intervals` give changes from the previous sample, excluding the start and including the end. Net worth is not spendable cash. Never bridge missing samples or substitute final totals. `totals.checks` compares final totals with the last sample, `totals.log_checks` with the log.
+- Each kill/death check compares stats with the death log. `only_delta_agrees` supports just the interval change. For `conflict`, give both counts and what they have in common. Counts cannot verify the exact time, opponent or cause. Keep conclusions specific to the hero and interval.
+- English names use the versioned catalog in `build-v1` (version list 15 minutes, heroes 24 hours). Its version identifies the labels, not the match patch. A name can require two GETs beyond the single match GET. An ID can work without the catalog. Exit 1 covers unavailable data or an unresolved target. Never dump raw records, even on error.
+- A partial match may support individual facts while failing team checks. Compare `snapshot` before combining results from different calls.
+
 ## Kills and net worth at a game time
 
 For one public normal ranked match, use a private TOPIC outside the skill and up to 12 inclusive game times (M:SS or end). Replace the example ID. Omit --fetch for offline reuse.

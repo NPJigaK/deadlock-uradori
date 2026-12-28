@@ -67,6 +67,8 @@ class BundleTests(unittest.TestCase):
         with zipfile.ZipFile(self.root / "skill.zip") as archive:
             self.assertIn("deadlock-uradori/scripts/matches.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/match_discovery.py", archive.namelist())
+            self.assertIn("deadlock-uradori/scripts/match_hero.py", archive.namelist())
+            self.assertIn("deadlock-uradori/scripts/asset_catalog.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/item_stats.py", archive.namelist())
             self.assertIn("deadlock-uradori/scripts/deadlock_api.py", archive.namelist())
             for path in ("scripts/build.py", "scripts/build_plan.py", "scripts/build_code.py", "references/build.md"):
@@ -97,6 +99,9 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["error"], "offline_miss")
         self.assert_success(self.run_python(standalone / "scripts" / "item_stats.py", "--help"))
         self.assert_success(self.run_python(matches, "--help"))
+        result = self.run_python(matches, self.root / "empty", "123", "--hero", "Silver")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["error"], "offline_miss")
         finder = matches.with_name("match_discovery.py")
         self.assert_success(self.run_python(finder, "--help"))
         result = self.run_python(finder, self.root / "empty", "2026-01-01",

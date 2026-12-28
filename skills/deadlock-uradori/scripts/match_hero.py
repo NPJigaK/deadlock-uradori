@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""A single hero's observed assets, cumulative scores and death records."""
+
+from bisect import bisect_right
+from collections import Counter
+
+from match_state import (clock, death_time, killer_slot, number, require, roster,
+                         sample_time, sample_times)
+
+
+def valid_hero_id(value):
+    return number(value) and 0 < value < 0xffffffff
+
+
+def identity(hero_id, names):
+    hero = {"id": hero_id}
+    if hero_id in names:
+        hero["name"] = names[hero_id]
+    return hero
+
+
+def observations(rows, timestamp):
+    """Keep unambiguous times even if another row is malformed or duplicated."""
+    if rows is None:
+        return {}, set(), "missing"
+    if not isinstance(rows, list):
+        return {}, set(), "invalid"
+    by_time, duplicates = {}, set()
+    status = "complete"
+    for row in rows:
+        try:
+            t = timestamp(row)
+        except ValueError:
+            status = "invalid"
+            continue
+        if t in by_time or t in duplicates:
+            status = "invalid"
+            duplicates.add(t)
+            by_time.pop(t, None)
+        else:
+            by_time[t] = row
+    return by_time, duplicates, status
+
+
+def events_for(players, sides, target, end, opponents):
+    events = []
+    status = {"kills": "complete", "deaths": "complete"}
+    for player in players:
+        victim = player["player_slot"]
+        if victim != target and sides[victim] == sides[target]:
+            continue
+        metric = "deaths" if victim == target else "kills"
+        rows, _, state = observations(player.get("death_details"), lambda row: death_time(row, end))
+        if state == "invalid" or status[metric] == "complete":
+            status[metric] = state
+        for t, row in rows.items():
+            try:
+                killer = killer_slot(row, victim, sides)
+            except ValueError:
+                killer = None
+            if victim == target:
+                kind = "death"
+                if killer == 0:
+                    kind = "uncredited_death"
+                elif killer == victim:
+                    kind = "self_death"
+                elif killer is None:
+                    kind = "unknown_death"
+                opponent = opponents.get(killer)
+            elif killer == target:
+                kind, opponent = "kill", opponents.get(victim)
+            else:
+                if killer is None or killer == victim:
+                    status["kills"] = "invalid"
+                continue
+            events.append((t, kind, opponent))
+    events.sort(key=lambda event: event[0])
+    return events, status
+
+
+def measure(row, key, duplicate=False):
+    value = row.get(key)
+    if duplicate or (value is not None and not number(value)):
+        return None, "invalid"
+    return value, "missing" if value is None else "ok"
+
+
+def check(sample, log, state, log_status):
+    if "invalid" in (state, log_status):
+        return "invalid"
+    if state == "missing" or log_status == "missing":
+        return "missing"
+    return "agrees" if sample == log else "conflict"
+
+
+def interval(left, right):
+    result = {"from": left["time"], "to": right["time"], "net_worth": None}
+    if left["net_worth"] is not None and right["net_worth"] is not None:
+        result["net_worth"] = right["net_worth"] - left["net_worth"]
+    for key in ("kills", "deaths"):
+        a, b = left[key], right[key]
+        log = b["log"] - a["log"]
+        sample = None if a["sample"] is None or b["sample"] is None else b["sample"] - a["sample"]
+        checks = (a["check"], b["check"])
+        if sample is not None and sample < 0:
+            sample = None
+            state = "invalid"
+        elif "invalid" in checks:
+            state = "invalid"
+        elif "missing" in checks:
+            state = "missing"
+        elif sample != log:
+            state = "conflict"
+        elif "conflict" in checks:
+            state = "only_delta_agrees"
+        else:
+            state = "agrees"
+        result[key] = {"sample": sample, "log": log, "check": state}
+    return result
+
+
+def series(player, end, events, log_status):
+    schedule = sample_times(end)
+    rows, duplicates, state = observations(player.get("stats"), lambda row: sample_time(row, schedule))
+    if state == "complete" and len(rows) != len(schedule):
+        state = "missing"
+    times = {"kills": [], "deaths": []}
+    for t, kind, _ in events:
+        times["kills" if kind == "kill" else "deaths"].append(t)
+    samples = []
+    for t in schedule:
+        row = rows.get(t, {})
+        wealth, asset_state = measure(row, "net_worth", t in duplicates)
+        point = {"time": clock(t), "net_worth": wealth}
+        if asset_state == "invalid":
+            point["net_worth_status"] = asset_state
+        for key in times:
+            value, score_state = measure(row, key, t in duplicates)
+            count = bisect_right(times[key], t)
+            point[key] = {"sample": value, "log": count,
+                          "check": check(value, count, score_state, log_status[key])}
+        samples.append(point)
+    totals = {"checks": {}, "log_checks": {}}
+    for key in ("net_worth", "kills", "deaths"):
+        value, total_state = measure(player, key)
+        last, sample_state = measure(rows.get(end, {}), key, end in duplicates)
+        totals[key] = value
+        totals["checks"][key] = check(value, last, total_state, sample_state)
+        if key in times:
+            totals["log_checks"][key] = check(value, len(times[key]), total_state, log_status[key])
+    return {"sample_status": state, "samples": samples, "totals": totals,
+            "intervals": [interval(a, b) for a, b in zip(samples, samples[1:])]}
+
+
+def report(info, match_id, hero_id, names):
+    require(valid_hero_id(hero_id))
+    sides = roster(info, match_id)
+    end = info["duration_s"]
+    out = {"match_id": match_id, "duration": clock(end), "hero": identity(hero_id, names),
+           "winner": f"team{info['winning_team']}"}
+    players = info["players"]
+    ids = {p["player_slot"]: p["hero_id"] for p in players if valid_hero_id(p.get("hero_id"))}
+    counts = Counter(ids.values())
+    if counts[hero_id] > 1:
+        return dict(out, status="ambiguous")
+    if not counts[hero_id]:
+        return dict(out, status="not_found" if len(counts) == len(players) else "unknown")
+    player = next(p for p in players if ids.get(p["player_slot"]) == hero_id)
+    target = player["player_slot"]
+    opponents = {slot: identity(value, names) for slot, value in ids.items()
+                 if counts[value] == 1}
+    events, log_status = events_for(players, sides, target, end, opponents)
+    out.update(status="ok", team=f"team{sides[target]}", log_status=log_status,
+               events=[{"time": clock(t), "kind": kind, "opponent": other} for t, kind, other in events])
+    out.update(series(player, end, events, log_status))
+    return out

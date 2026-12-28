@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/deadlock-uradori/scripts"
 sys.path.insert(0, str(SCRIPTS))
+import asset_catalog
 import build
 
 
@@ -385,6 +386,28 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(self.invoke(ok=False)["error"], "invalid_public_data")
         self.assertFalse(list(self.topic.glob("*.txt")))
 
+    def test_match_and_build_share_only_versions_and_heroes(self):
+        self.data[self.heroes].append(dict(id=2, name="Old Hero", disabled=True))
+        report = dict(requests=0, sources=[])
+        self.assertEqual(asset_catalog.hero_names(self.topic.resolve(), True, report), {1: "Hero", 2: "Old Hero"})
+        self.assertEqual(self.calls, [self.versions, self.heroes])
+        build_report = self.invoke()
+        self.assertEqual(self.calls, [self.items])
+        self.assertEqual(build_report["client"], report["client"])
+        self.assertEqual(build_report["sources"][:2], [source | {"source": "cache"} for source in report["sources"]])
+
+        cached = dict(requests=0, sources=[])
+        asset_catalog.hero_names(self.topic.resolve(), False, cached)
+        self.assertEqual(cached["sources"], build_report["sources"][:2])
+        self.assertEqual(cached["requests"], 0)
+
+    def test_match_name_checks_do_not_change_build_selection(self):
+        self.data[self.heroes].append(dict(id=2, name="Unrelated\nName"))
+        self.assertEqual(self.invoke()["hero_id"], 1)
+        with self.assertRaisesRegex(build.api.Failure, "offline_miss"):
+            asset_catalog.hero_names(self.topic.resolve(), False, dict(requests=0, sources=[]))
+        self.assertEqual(self.invoke(False)["hero_id"], 1)
+
     def test_snapshot_corruption_expiry_and_version_refresh(self):
         self.invoke()
         path = next(p for p in (self.topic / "build-v1").glob("*.snapshot") if self.items.encode() in p.read_bytes())
@@ -396,7 +419,7 @@ class BuildTests(unittest.TestCase):
         self.invoke(ok=False)
         self.assertEqual(self.calls, [self.versions])
         self.plan["client"] = 10
-        with patch.object(build.time, "time", return_value=build.time.time() + 901):
+        with patch.object(asset_catalog.time, "time", return_value=asset_catalog.time.time() + 901):
             self.invoke()
             self.assertEqual(self.calls, [self.versions])
 

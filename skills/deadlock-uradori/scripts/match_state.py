@@ -27,35 +27,66 @@ def require(ok):
         raise ValueError("unsupported match data")
 
 
-def samples_by_slot(info, match_id):
-    """Validate the roster and stat rows independently of kill attribution."""
-    end, winner = info["duration_s"], info["winning_team"]
-    require(number(info["match_id"]) and info["match_id"] == match_id)
+def roster(info, match_id):
+    """Validate the match and its twelve slots independently of recorded metrics."""
+    require(isinstance(info, dict))
+    end, winner = info.get("duration_s"), info.get("winning_team")
+    require(number(info.get("match_id")) and info["match_id"] == match_id)
     require(number(end) and 0 < end <= 86400 and number(winner) and winner in (0, 1))
-    require(info["not_scored"] is False)
+    require(info.get("not_scored") is False)
     for field, value in (("game_mode", 1), ("match_mode", 4), ("match_outcome", 0)):
-        require(number(info[field]) and info[field] == value)
-    players = info["players"]
+        require(number(info.get(field)) and info[field] == value)
+    players = info.get("players")
     require(isinstance(players, list) and len(players) == 12)
     sides = {}
     for p in players:
-        slot, team = p["player_slot"], p["team"]
+        require(isinstance(p, dict))
+        slot, team = p.get("player_slot"), p.get("team")
         require(number(slot) and 1 <= slot <= 12 and slot not in sides)
         require(number(team) and team in (0, 1))
         sides[slot] = team
     require(Counter(sides.values()) == {0: 6, 1: 6})
+    return sides
 
+
+def sample_times(end):
     # Observed metadata profile. Do not bridge an absent scheduled sample.
     schedule = [s for s in (180, 360, 540, 720, 900) if s < end]
     schedule.extend(range(1200, end, 300))
     schedule.append(end)
-    samples = {s: {} for s in schedule}
-    for p in players:
+    return schedule
+
+
+def sample_time(row, schedule):
+    require(isinstance(row, dict))
+    t = row.get("time_stamp_s")
+    require(number(t) and t in schedule)
+    return t
+
+
+def death_time(row, end):
+    require(isinstance(row, dict))
+    t = row.get("game_time_s")
+    require(number(t) and t <= end)
+    return t
+
+
+def killer_slot(row, victim, sides):
+    killer = row.get("killer_player_slot")
+    require(number(killer))
+    require(killer in (0, victim) or killer in sides and sides[killer] != sides[victim])
+    return killer
+
+
+def samples_by_slot(info, match_id):
+    sides = roster(info, match_id)
+    samples = {s: {} for s in sample_times(info["duration_s"])}
+    for p in info["players"]:
         victim = p["player_slot"]
         require(isinstance(p["stats"], list))
         for row in p["stats"]:
-            t = row["time_stamp_s"]
-            require(number(t) and t in samples and victim not in samples[t])
+            t = sample_time(row, samples)
+            require(victim not in samples[t])
             samples[t][victim] = row
     return sides, samples
 
@@ -77,15 +108,14 @@ def timeline(info, match_id):
         require(isinstance(p["death_details"], list))
         seen = set()
         for death in p["death_details"]:
-            t, killer = death["game_time_s"], death["killer_player_slot"]
-            require(number(t) and t <= end and t not in seen)
-            require(number(killer))
+            t = death_time(death, end)
+            require(t not in seen)
+            killer = killer_slot(death, victim, sides)
             seen.add(t)
             if killer == victim:
                 # Credit is ambiguous for this match. Keep independent asset samples.
                 self_kill = True
                 continue
-            require(killer == 0 or killer in sides and sides[killer] != sides[victim])
             events.append((t, killer, victim))
 
     def consistent(row, slot):

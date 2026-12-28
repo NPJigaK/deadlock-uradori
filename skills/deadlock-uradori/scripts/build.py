@@ -6,92 +6,18 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import stat
 import sys
 import tempfile
-import time
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
-for name in ("build_code", "build_plan", "deadlock_api"):
+for name in ("asset_catalog", "build_code", "build_plan", "deadlock_api"):
     if name in sys.modules and getattr(sys.modules[name], "__file__", None) != str(SCRIPTS / f"{name}.py"):
         raise ImportError(f"Conflicting {name} module. Run this CLI in an isolated Python process.")
+import asset_catalog
 import build_code
 import build_plan
 import deadlock_api as api
-
-
-def unique(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("duplicate field")
-    return fields
-
-
-def invalid_number(_):
-    raise ValueError("non-standard number")
-
-
-def decode(data):
-    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique, parse_constant=invalid_number)
-
-
-def read(path, limit):
-    if not stat.S_ISREG(path.lstat().st_mode):
-        raise OSError("expected a regular file")
-    with path.open("rb") as stream:
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("input too large")
-    return data
-
-
-def versions(doc):
-    if not isinstance(doc, list) or not doc or not all(map(build_plan.positive, doc)):
-        raise ValueError("invalid client versions")
-    return doc
-
-
-def snapshot(path, url, limit, age):
-    digest, stamp, endpoint, data = read(path, limit + 512).split(b"\n", 3)
-    content = b"\n".join((stamp, endpoint, data))
-    if (len(data) > limit or endpoint != url.encode() or not stamp.isdigit()
-            or hashlib.sha256(content).hexdigest().encode() != digest
-            or not 0 <= int(time.time()) - int(stamp) < age):
-        raise ValueError("expired or inconsistent snapshot")
-    return int(stamp), data
-
-
-def load(folder, report, online, query, limit, parse, *, age=900, reusable=None):
-    """One bounded response per fixed URL. Keep mutable public builds separate from pinned assets."""
-    url = "https://" + api.HOST + query
-    path = folder / (hashlib.sha256(url.encode()).hexdigest() + ".snapshot")
-    record = {"endpoint": url}
-    report["sources"].append(record)
-    if path.is_symlink():
-        raise OSError("linked snapshot")
-    try:
-        stamp, data = snapshot(path, url, limit, age)
-        result = parse(decode(data))
-        if online and reusable is not None and not reusable(result):
-            raise ValueError("requested revision missing from cached data")
-        record["source"] = "cache"
-    except (FileNotFoundError, ValueError, KeyError, TypeError, RecursionError):
-        if not online:
-            raise api.Failure("offline_miss") from None
-        api.check_environment()
-        report["requests"] += 1
-        data = api.get_json(query, limit)
-        try:
-            result = parse(decode(data))
-        except (ValueError, KeyError, TypeError, RecursionError):
-            raise api.Failure("invalid_public_data") from None
-        stamp = int(time.time())
-        content = f"{stamp}\n{url}\n".encode() + data
-        api.atomic_write_bytes(path, hashlib.sha256(content).hexdigest().encode() + b"\n" + content)
-        record["source"] = "api"
-    record["fetched_at"] = stamp
-    return result
 
 
 def artifact_name(prefix, data):
@@ -117,7 +43,7 @@ def artifact(topic, prefix, data):
                 return path.name
             except FileExistsError:
                 pass
-    if read(path, len(data)) != data:
+    if asset_catalog.read(path, len(data)) != data:
         raise OSError("output conflict")
     return path.name
 
@@ -172,43 +98,28 @@ def generate(topic, plan, online, report, *, inspect_hero=None, guide_file=None)
         plan = {"hero": inspect_hero}
     if guide_file and "routes" not in plan:
         raise ValueError("a purchase guide needs explicit routes")
-    folder = topic / "build-v1"
-    if topic.is_relative_to(api.SKILL) or folder.is_symlink() or folder.is_junction():
-        raise ValueError("use a private topic outside the skill without a linked cache")
-    if not online and not folder.is_dir():
-        raise api.Failure("offline_miss")
-    topic.mkdir(mode=0o700, parents=True, exist_ok=True)
-    folder.mkdir(mode=0o700, exist_ok=True)
-    with api.topic_lock(folder / ".lock", timeout=2):
-        supported = load(folder, report, online, "/v1/assets/client-versions", 512 << 10, versions,
-                         reusable=lambda versions: "client" not in plan or plan["client"] in versions)
-        client = plan.get("client", max(supported))
-        if client not in supported:
-            raise ValueError("unsupported client version")
-        report["client"] = client
-
-        def assets(kind):
-            query = f"/v1/assets/{kind}?client_version={client}&language=english"
-            return load(folder, report, online, query, 16 << 20, build_plan.catalog, age=86400)
-
-        hero = build_plan.resolve_hero(plan["hero"], assets("heroes"))
+    with asset_catalog.catalogs(topic, online, report, plan.get("client")) as (folder, client, heroes):
+        hero = build_plan.resolve_hero(plan["hero"], heroes)
         if inspect_hero is not None:
-            report.update(hero=hero["name"], hero_id=hero["id"], **build_plan.imbue_options(hero, assets("items")))
+            items = asset_catalog.assets(folder, report, online, client, "items")
+            report.update(hero=hero["name"], hero_id=hero["id"], **build_plan.imbue_options(hero, items))
             return
 
         source = None
         if "build" in plan:
             key = plan["build"]
-            rows = load(folder, report, online, f"/v1/builds?build_id={key}&only_latest=true",
-                        4 << 20, lambda doc: build_plan.public_builds(doc, key),
-                        reusable=lambda rows: any(r["hero_id"] == hero["id"] and r["version"] == plan["version"]
-                                                  for r in rows))
+            rows = asset_catalog.load(
+                folder, report, online, f"/v1/builds?build_id={key}&only_latest=true",
+                4 << 20, lambda doc: build_plan.public_builds(doc, key),
+                reusable=lambda rows: any(r["hero_id"] == hero["id"] and r["version"] == plan["version"]
+                                          for r in rows))
             source = build_plan.unique([r for r in rows if r["hero_id"] == hero["id"]],
                                        "expected one public build for this hero")
             if source["version"] != plan["version"]:
                 raise ValueError("public revision changed, check the source again")
             report.update(build=key, version=source["version"])
-        groups, skills, summary = build_plan.resolve(plan, hero, assets("items"), source)
+        items = asset_catalog.assets(folder, report, online, client, "items")
+        groups, skills, summary = build_plan.resolve(plan, hero, items, source)
         code = build_code.encode(hero["id"], plan["name"], groups, skills, plan.get("unlocks"),
                                  plan.get("upgrades"), plan.get("notes")).encode("ascii")
         # Validate the entire guide before publishing any files. Routes can change without changing the code.
@@ -236,7 +147,7 @@ def main():
     report = dict(requests=0, sources=[])
     try:
         try:
-            plan = decode(read(args.plan, 65536)) if args.plan is not None else None
+            plan = asset_catalog.decode(asset_catalog.read(args.plan, 65536)) if args.plan is not None else None
         except (OSError, ValueError, RecursionError):
             raise api.Failure("invalid_plan_file") from None
         generate(args.topic.resolve(), plan, args.fetch, report, inspect_hero=args.imbues, guide_file=args.guide_file)
