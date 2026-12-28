@@ -393,6 +393,53 @@ class SwingTests(unittest.TestCase):
         self.assertEqual((point["change"], point["gaining_team"], point["gain"]), (-54, "team1", -1))
         self.assertEqual(point["heroes"], [{"id": i} for i in range(107, 113)])
 
+    def test_only_totals_reveal_a_lead_switch_after_a_flat_sample(self):
+        for row in self.players[6]["stats"][1:]:
+            row["net_worth"] += 10
+        self.players[6]["net_worth"] += 10
+        self.players[0]["net_worth"] += 100
+        result = swings(self.info, 12)
+        self.assertEqual([p["time"] for p in result["points"] if p.get("largest")], ["6:00"])
+        self.assertEqual(result["unverified_end"], {"time": "22:30", "gap": 46, "change": 0})
+        self.assertEqual(result["end_from_totals"], {
+            "time": "22:30", "gap": -54, "change": -100, "overtake": True,
+            "gaining_team": "team0", "gain": 100, "heroes": [{"id": 101}]})
+
+    def test_same_gap_can_have_different_leaders(self):
+        self.players[0]["stats"][-1]["net_worth"] += 90
+        for p in self.players[1:3]:
+            p["net_worth"] += 45
+        result = swings(self.info, 12)
+        sample, totals = result["unverified_end"], result["end_from_totals"]
+        self.assertEqual(sample["heroes"], [{"id": 101}])
+        self.assertEqual(totals["heroes"], [{"id": 102}, {"id": 103}])
+        for point in (sample, totals):
+            self.assertEqual((point["change"], point["gap"], point["overtake"]), (-90, -54, True))
+            self.assertNotIn("largest", point)
+        self.assertFalse(any(p.get("largest") for p in result["points"]))
+
+    def test_both_endings_start_from_the_same_tie(self):
+        self.players[0]["stats"][-2]["net_worth"] += 36
+        self.players[0]["stats"][-1]["net_worth"] += 40
+        result = swings(self.info, 12)
+        self.assertTrue(result["unverified_end"]["overtake"])
+        totals = result["end_from_totals"]
+        self.assertEqual((totals["gap"], totals["change"]), (36, 36))
+        self.assertNotIn("overtake", totals)
+
+    def test_conflict_cannot_fill_missing_or_invalid_records(self):
+        self.players[0]["net_worth"] += 100
+        p = self.players[1]
+        for row in (p, *p["stats"][-2:]):
+            for value in (None, True):
+                with self.subTest(value=value, time=row.get("time_stamp_s")):
+                    original = row["net_worth"]
+                    row["net_worth"] = value
+                    result = swings(self.info, 12)
+                    self.assertEqual(result["end_check"], "conflict")
+                    self.assertNotIn("end_from_totals", result)
+                    row["net_worth"] = original
+
     def test_unverified_end_excluded_even_if_totals_cancel(self):
         first, second = self.players[:2]
         first["stats"][-1]["net_worth"] += 90

@@ -248,36 +248,48 @@ def swings(info, match_id):
         status, _, _ = end_assets(p, rows.get(end, {}), end in duplicates)
         checks.add(status)
 
-    points = []
-    previous = last_lead = None
-    for t, rows in samples.items():
+    def point_at(t, rows, previous, last_lead):
         totals = assets(rows, sides)
         gap = totals[winner] - totals[1-winner] if totals else None
         point = {"time": clock(t), "gap": gap, "change": None}
         if previous is not None and gap is not None:
-            change = gap - points[-1]["gap"]
+            prior_gap, prior_rows = previous
+            change = gap - prior_gap
             point["change"] = change
             if change:
                 team = winner if change > 0 else 1-winner
-                gains = {heroes[s]: rows[s]["net_worth"] - previous[s]["net_worth"]
+                gains = {heroes[s]: rows[s]["net_worth"] - prior_rows[s]["net_worth"]
                          for s in sides if sides[s] == team}
                 gain = max(gains.values())
                 point.update(gaining_team=f"team{team}", gain=gain,
                              heroes=[{"id": h} for h in sorted(gains) if gains[h] == gain])
                 if last_lead and last_lead * gap < 0:
                     point["overtake"] = True
+        return point
+
+    status = next(k for k in ("conflict", "invalid", "missing", "agrees") if k in checks)
+    points = []
+    previous = last_lead = alternative = None
+    for t, rows in samples.items():
+        point = point_at(t, rows, previous, last_lead)
+        # Compare both records to the same preceding observation, never to each other.
+        if t == end and status == "conflict" and point["change"] is not None:
+            final = {p["player_slot"]: p for p in players}
+            alternative = point_at(t, final, previous, last_lead)
+        points.append(point)
+        gap = point["gap"]
         # A tie retains the last known side. A gap in coverage breaks the chain.
         if gap != 0:
             last_lead = gap
-        previous = rows if totals else None
-        points.append(point)
+        previous = (gap, rows) if gap is not None else None
 
     if not any(p["change"] is not None for p in points):
         return {"status": "no_paired_samples"}
-    status = next(k for k in ("conflict", "invalid", "missing", "agrees") if k in checks)
     out = dict(status="ok", winner=f"team{winner}", points=points, end_check=status)
     if status != "agrees":
         out["unverified_end"] = points.pop()
+    if alternative is not None and alternative["change"] is not None:
+        out["end_from_totals"] = alternative
     largest = max(abs(p["change"] or 0) for p in points)
     for point in points:
         if largest and abs(point["change"] or 0) == largest:

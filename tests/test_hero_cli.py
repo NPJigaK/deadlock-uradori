@@ -129,6 +129,19 @@ class HeroCLI(unittest.TestCase):
         self.assertEqual(result["requests"], 1)
         self.get.assert_called_once()
         self.assertFalse(any("heroes" in p for p in result["points"]))
+        self.assertFalse(any("largest" in p for p in result["points"]))
+        self.assertNotIn("end_from_totals", result)
+
+    def test_swings_resolves_a_hero_only_present_in_totals(self):
+        self.doc["match_info"]["players"][0]["net_worth"] += 100
+        result = self.query("--swings", "--fetch")
+        self.assertEqual(result["requests"], 3)
+        self.assertEqual(result["unverified_end"]["change"], 0)
+        self.assertEqual(result["end_from_totals"]["heroes"], [{"id": 101, "name": "Silver"}])
+        again = self.query("--swings", "--fetch")
+        self.assertEqual(again["snapshot"], result["snapshot"])
+        self.assertEqual(again["requests"], 0)
+        self.assertEqual(self.get.call_count, 3)
 
     def test_swings_keeps_ids_when_catalog_fails(self):
         self.doc["match_info"]["players"][6]["stats"][1]["net_worth"] += 10

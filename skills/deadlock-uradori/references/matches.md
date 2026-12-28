@@ -31,10 +31,10 @@ python -I -B -X utf8 scripts/matches.py TOPIC 123 --swings --fetch
 ```
 
 - Cite `endpoint`. Each point gives the winner's team net worth minus the opponent's (`gap`) and the signed difference since the previous point (`change`). Positive change favors the winner. Compare amounts, not rates. No observations before 3:00.
-- `overtake` marks a switch of the leading team, possibly via a tie. Use the sign of the new gap to tell who moved ahead. `largest` marks all greatest absolute changes among comparable intervals. For a specific side, check the signed changes instead. A null breaks coverage. Never infer an exact crossing time, or that a lead held between observations.
+- `overtake` marks a switch of the leading team, possibly via a tie. Use the sign of the new gap to tell who moved ahead. `largest` marks every tie for the largest nonzero absolute change in `points`. A flat series has no marker. For a specific side, check the signed changes instead. A null breaks coverage. Never infer an exact crossing time, or that a lead held between observations.
 - `heroes` share the highest individual net worth change (`gain`) on the side that improved its relative position (`gaining_team`). This suggests a perspective, not a cause. For details, use `--interval` for the selected pair or `--hero` for the recorded opponents and times. Confirm the same `snapshot`.
-- If `end_check` is not `agrees`, keep `unverified_end` outside the ranking. If no pair in `points` has a numeric change, there is no verified comparison.
-- If including a conflicting last sample changes the answer, check `--interval START end` on the same snapshot. Compare the last sample with final totals separately using each affected row's `final_total - end_sample`. Check the team gap and individual leaders independently. Offsetting differences can still change who led. Report what holds under both records and flag any missing values.
+- If the last sample cannot be verified, `unverified_end` holds it outside `points`. On a conflict with complete records, `end_from_totals` uses final player totals for the same interval. Neither is ranked. For whole-match questions compare each ending separately against earlier intervals, including ties. Check lead switches, gap changes and heroes independently. Report what holds under both records and distinguish any differences.
+- If no pair in `points` has a numeric change, there is no verified comparison. Never fill a gap with totals. If the alternative is missing on a conflict, flag incomplete evidence. Use `--interval START end` for individual discrepancies.
 
 ## Compare heroes in one interval
 

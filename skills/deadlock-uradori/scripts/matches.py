@@ -260,7 +260,7 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None, swing
         if result["status"] != "ok":
             return result
         if swings:
-            points = [*result["points"], result.get("unverified_end", {})]
+            points = [*result["points"], result.get("unverified_end", {}), result.get("end_from_totals", {})]
             targets = [hero_ref for point in points for hero_ref in point.get("heroes", [])]
         else:
             targets = [row["hero"] for row in result["rows"]]
