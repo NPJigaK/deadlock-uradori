@@ -61,7 +61,9 @@ class HeroCLI(unittest.TestCase):
                      ("13", "--interval", "3:00", "6:00"),
                      ("--interval", "3:00", "6:00", "--at", "end"),
                      ("--interval", "3:00", "6:00", "--hero", "107"),
-                     ("--interval", "3:00", "6:00", "--details")):
+                     ("--interval", "3:00", "6:00", "--details"),
+                     ("13", "--swings"), ("--swings", "--details"), ("--swings", "--at", "end"),
+                     ("--swings", "--hero", "107"), ("--swings", "--interval", "3:00", "6:00")):
             self.query(*args, "--fetch", code=2)
         self.get.assert_not_called()
 
@@ -101,6 +103,53 @@ class HeroCLI(unittest.TestCase):
             self.assertEqual(other["snapshot"], result["snapshot"])
             self.assertEqual(other["requests"], 0)
         self.assertEqual(self.get.call_count, 3)
+
+    def test_swings_reuses_match_and_catalog_including_unverified_end(self):
+        players = self.doc["match_info"]["players"]
+        for sample in players[0]["stats"][1:]:
+            sample["net_worth"] += 15
+        players[0]["net_worth"] += 15
+        players[6]["stats"][-1]["net_worth"] += 25
+        del players[0]["death_details"]
+        result = self.query("--swings", "--fetch")
+        self.assertEqual((result["status"], result["requests"]), ("ok", 3))
+        self.assertEqual(result["points"][1]["heroes"], [{"id": 101, "name": "Silver"}])
+        self.assertEqual(result["unverified_end"]["heroes"], [{"id": 107, "name": "Mo & Krill"}])
+        for args in (("--hero", "Silver"), ("--swings",)):
+            other = self.query(*args)
+            self.assertEqual(other["snapshot"], result["snapshot"])
+            self.assertEqual(other["requests"], 0)
+        self.assertEqual(self.get.call_count, 3)
+
+    def test_constant_gap_needs_no_names(self):
+        for player in self.doc["match_info"]["players"]:
+            for row in player["stats"]:
+                row["net_worth"] = player["net_worth"]
+        result = self.query("--swings", "--fetch")
+        self.assertEqual(result["requests"], 1)
+        self.get.assert_called_once()
+        self.assertFalse(any("heroes" in p for p in result["points"]))
+        self.assertFalse(any("largest" in p for p in result["points"]))
+        self.assertNotIn("end_from_totals", result)
+
+    def test_swings_resolves_a_hero_only_present_in_totals(self):
+        self.doc["match_info"]["players"][0]["net_worth"] += 100
+        result = self.query("--swings", "--fetch")
+        self.assertEqual(result["requests"], 3)
+        self.assertEqual(result["unverified_end"]["change"], 0)
+        self.assertEqual(result["end_from_totals"]["heroes"], [{"id": 101, "name": "Silver"}])
+        again = self.query("--swings", "--fetch")
+        self.assertEqual(again["snapshot"], result["snapshot"])
+        self.assertEqual(again["requests"], 0)
+        self.assertEqual(self.get.call_count, 3)
+
+    def test_swings_keeps_ids_when_catalog_fails(self):
+        self.doc["match_info"]["players"][6]["stats"][1]["net_worth"] += 10
+        self.get.side_effect = [json.dumps(self.doc).encode(), matches.api.Failure("http_429")]
+        result = self.query("--swings", "--fetch")
+        self.assertEqual(result["catalog"]["error"], "http_429")
+        self.assertEqual(result["points"][1]["heroes"], [{"id": 107}])
+        self.assertEqual(result["requests"], 2)
 
     def test_nonadjacent_interval_skips_catalog(self):
         result = self.query("--interval", "3:00", "9:00", "--fetch", code=1)

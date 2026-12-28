@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Checked observations for one hero over time or all heroes in one interval."""
+"""Checked hero observations, interval comparisons and net worth swings."""
 
 from bisect import bisect_left, bisect_right
 from collections import Counter
 
-from match_state import (clock, death_time, killer_slot, number, require, roster,
+from match_state import (assets, clock, death_time, killer_slot, number, require, roster,
                          sample_time, sample_times)
 
 
@@ -221,6 +221,82 @@ def leaders(rows, incomplete_logs):
     return result
 
 
+def distinct_heroes(players):
+    ids = [p.get("hero_id") for p in players]
+    return all(map(valid_hero_id, ids)) and len(set(ids)) == len(players)
+
+
+def end_assets(player, row, duplicate):
+    last, state = measure(row, "net_worth", duplicate)
+    total, total_state = measure(player, "net_worth")
+    return check(last, total, state, total_state), last, total
+
+
+def swings(info, match_id):
+    """Compare adjacent snapshots without making kill attribution a precondition."""
+    sides = roster(info, match_id)
+    players, end, winner = info["players"], info["duration_s"], info["winning_team"]
+    if not distinct_heroes(players):
+        return {"status": "ambiguous_roster"}
+    samples = {t: {} for t in sample_times(end)}
+    heroes = {p["player_slot"]: p["hero_id"] for p in players}
+    checks = set()
+    for p in players:
+        rows, duplicates, _ = observations(p.get("stats"), lambda row: sample_time(row, samples))
+        for t, row in rows.items():
+            samples[t][p["player_slot"]] = row
+        status, _, _ = end_assets(p, rows.get(end, {}), end in duplicates)
+        checks.add(status)
+
+    def point_at(t, rows, previous, last_lead):
+        totals = assets(rows, sides)
+        gap = totals[winner] - totals[1-winner] if totals else None
+        point = {"time": clock(t), "gap": gap, "change": None}
+        if previous is not None and gap is not None:
+            prior_gap, prior_rows = previous
+            change = gap - prior_gap
+            point["change"] = change
+            if change:
+                team = winner if change > 0 else 1-winner
+                gains = {heroes[s]: rows[s]["net_worth"] - prior_rows[s]["net_worth"]
+                         for s in sides if sides[s] == team}
+                gain = max(gains.values())
+                point.update(gaining_team=f"team{team}", gain=gain,
+                             heroes=[{"id": h} for h in sorted(gains) if gains[h] == gain])
+                if last_lead and last_lead * gap < 0:
+                    point["overtake"] = True
+        return point
+
+    status = next(k for k in ("conflict", "invalid", "missing", "agrees") if k in checks)
+    points = []
+    previous = last_lead = alternative = None
+    for t, rows in samples.items():
+        point = point_at(t, rows, previous, last_lead)
+        # Compare both records to the same preceding observation, never to each other.
+        if t == end and status == "conflict" and point["change"] is not None:
+            final = {p["player_slot"]: p for p in players}
+            alternative = point_at(t, final, previous, last_lead)
+        points.append(point)
+        gap = point["gap"]
+        # A tie retains the last known side. A gap in coverage breaks the chain.
+        if gap != 0:
+            last_lead = gap
+        previous = (gap, rows) if gap is not None else None
+
+    if not any(p["change"] is not None for p in points):
+        return {"status": "no_paired_samples"}
+    out = dict(status="ok", winner=f"team{winner}", points=points, end_check=status)
+    if status != "agrees":
+        out["unverified_end"] = points.pop()
+    if alternative is not None and alternative["change"] is not None:
+        out["end_from_totals"] = alternative
+    largest = max(abs(p["change"] or 0) for p in points)
+    for point in points:
+        if largest and abs(point["change"] or 0) == largest:
+            point["largest"] = True
+    return out
+
+
 def compare(info, match_id, start, stop):
     """Use the scheduled pair as requested, never bridge a missing endpoint."""
     sides = roster(info, match_id)
@@ -231,8 +307,7 @@ def compare(info, match_id, start, stop):
     if (start, stop) not in zip(schedule, schedule[1:]):
         return {"status": "not_adjacent", "scheduled": list(map(clock, schedule))}
     players = info["players"]
-    ids = [p.get("hero_id") for p in players]
-    if not all(map(valid_hero_id, ids)) or len(set(ids)) != len(players):
+    if not distinct_heroes(players):
         return {"status": "ambiguous_roster"}
 
     rows = []
@@ -251,9 +326,7 @@ def compare(info, match_id, start, stop):
             a, b = left.get(key), right.get(key)
             row[key] = b - a if number(a) and number(b) and b >= a else None
         if stop == end:
-            last, state = measure(right, "net_worth", end in duplicates)
-            total, total_state = measure(p, "net_worth")
-            row["end_check"] = check(last, total, state, total_state)
+            row["end_check"], last, total = end_assets(p, right, end in duplicates)
             if row["end_check"] != "agrees":
                 row.update(end_sample=last, final_total=total)
         rows.append(row)

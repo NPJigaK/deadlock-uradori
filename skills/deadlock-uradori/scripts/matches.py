@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Read public match headers, team snapshots, hero timelines or interval comparisons."""
+"""Read public match headers, team snapshots, hero timelines and net worth swings."""
 
 import argparse
 from collections import Counter
@@ -232,7 +232,7 @@ def state(folder, key, times, online):
     return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
 
 
-def player_report(topic, folder, key, online, *, hero=None, interval=None):
+def player_report(topic, folder, key, online, *, hero=None, interval=None, swings=False):
     import asset_catalog
     import match_hero
 
@@ -255,16 +255,23 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None):
     if info is None:
         return result
     result["match_id"] = key
-    if interval is not None:
-        result.update(match_hero.compare(info, key, *interval))
+    if swings or interval is not None:
+        result.update(match_hero.swings(info, key) if swings else match_hero.compare(info, key, *interval))
         if result["status"] != "ok":
+            return result
+        if swings:
+            points = [*result["points"], result.get("unverified_end", {}), result.get("end_from_totals", {})]
+            targets = [hero_ref for point in points for hero_ref in point.get("heroes", [])]
+        else:
+            targets = [row["hero"] for row in result["rows"]]
+        if not targets:
             return result
 
     # Never hold the match lock during name resolution. Numeric selectors
     # can use a warm catalog but must not require another request.
     catalog = {"requests": 0, "sources": []}
     try:
-        need_names = interval is not None or isinstance(hero, str)
+        need_names = swings or interval is not None or isinstance(hero, str)
         names = asset_catalog.hero_names(topic, online and need_names, catalog)
     except api.Failure as exc:
         catalog["error"] = str(exc)
@@ -273,9 +280,9 @@ def player_report(topic, folder, key, online, *, hero=None, interval=None):
         catalog["error"] = "catalog_unavailable"
         names = {}
     result.update(catalog=catalog, requests=result["requests"] + catalog["requests"])
-    if interval is not None:
-        for row in result["rows"]:
-            row["hero"] = match_hero.identity(row["hero"]["id"], names)
+    if swings or interval is not None:
+        for target in targets:
+            target.update(match_hero.identity(target["id"], names))
         return result
     if isinstance(hero, str):
         if not names:
@@ -363,10 +370,11 @@ def main():
                       help="one public ID only: personal net worth and kill/death timeline")
     view.add_argument("--interval", type=match_state.clock_arg, nargs=2, action="append",
                       metavar=("START", "STOP"), help="compare 12 heroes between consecutive samples")
+    view.add_argument("--swings", action="store_true", help="find net worth lead changes and heroes to review")
     args = parser.parse_args()
-    single = args.at or args.hero or args.interval
+    single = args.at or args.hero or args.interval or args.swings
     if single and len(args.ids) != 1:
-        parser.error("--at, --hero and --interval each need one match ID")
+        parser.error("--at, --hero, --interval and --swings each need one match ID")
     if args.hero and len(args.hero) != 1:
         parser.error("specify one hero")
     if args.at and len(args.at) > 12:
@@ -380,10 +388,10 @@ def main():
     try:
         topic = args.topic.resolve()
         folder = topic / (f"match-state-v1-{args.ids[0]}" if single else "match-info-v1")
-        if args.hero or args.interval:
+        if args.hero or args.interval or args.swings:
             report = player_report(topic, folder, args.ids[0], args.fetch,
                                    hero=args.hero[0] if args.hero else None,
-                                   interval=args.interval[0] if args.interval else None)
+                                   interval=args.interval[0] if args.interval else None, swings=args.swings)
         else:
             with cache_lock(topic, folder, args.fetch):
                 if args.at:

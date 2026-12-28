@@ -22,6 +22,20 @@ Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), us
 - `none_in_sample` means all 60 are excluded. One failed condition suffices even if another metric conflicts. For `no_verified_example`, give the unresolved count. Neither conclusion covers other matches.
 - Exit 1 means the sample or detail was unavailable, could not be saved, or disagreed on required evidence. For `detail_unavailable`, check the error or field statuses. Missing evidence does not establish disagreement. Exit 2 indicates a usage, cache access or lock error. Do not keep retrying.
 
+## Find a time and perspective to review
+
+For one public normal ranked match with no time specified, use:
+
+```bash
+python -I -B -X utf8 scripts/matches.py TOPIC 123 --swings --fetch
+```
+
+- Cite `endpoint`. Each point gives the winner's team net worth minus the opponent's (`gap`) and the signed difference since the previous point (`change`). Positive change favors the winner. Compare amounts, not rates. No observations before 3:00.
+- `overtake` marks a switch of the leading team, possibly via a tie. Use the sign of the new gap to tell who moved ahead. `largest` marks every tie for the largest nonzero absolute change in `points`. A flat series has no marker. For a specific side, check the signed changes instead. A null breaks coverage. Never infer an exact crossing time, or that a lead held between observations.
+- `heroes` share the highest individual net worth change (`gain`) on the side that improved its relative position (`gaining_team`). This suggests a perspective, not a cause. For details, use `--interval` for the selected pair or `--hero` for the recorded opponents and times. Confirm the same `snapshot`.
+- If the last sample cannot be verified, `unverified_end` holds it outside `points`. On a conflict with complete records, `end_from_totals` uses final player totals for the same interval. Neither is ranked. For whole-match questions compare each ending separately against earlier intervals, including ties. Check lead switches, gap changes and heroes independently. Report what holds under both records and distinguish any differences.
+- If no pair in `points` has a numeric change, there is no verified comparison. Never fill a gap with totals. If the alternative is missing on a conflict, flag incomplete evidence. Use `--interval START end` for individual discrepancies.
+
 ## Compare heroes in one interval
 
 To find whose perspective to review in a public normal ranked match, compare the changes for all 12 heroes. Use two neighboring observations, such as 15:00 and 20:00. For a known hero's events, go straight to [their timeline](#one-heros-timeline).

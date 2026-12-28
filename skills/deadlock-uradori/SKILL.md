@@ -78,6 +78,7 @@ For a win from a kill deficit without a match ID, [find one example](references/
 
 For [public matches](references/matches.md), run `python -I -B scripts/matches.py TOPIC ID` with one of these views. Use a private TOPIC outside the skill. Add `--fetch` only for public IDs when needed. Never print raw players or account IDs.
 
+- `--swings` to find **when and whom to watch** from a match ID. Distinguish the last net worth overtake from the largest change. For a whole-match answer check both `unverified_end` and `end_from_totals` against the earlier intervals, even if the last sample is flat.
 - `--hero Silver` for one hero's net worth, kills, deaths, opponents and times.
 - `--interval 15:00 20:00` for all 12 heroes' changes and leaders between consecutive samples, including net worth, neutrals, creeps and damage to players. Keep ties, compare both kill records and distinguish conflicts from missing data.
 - `--at 10:00 15:00 end` for team snapshots.
