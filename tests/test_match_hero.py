@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_match_state import record
-from match_hero import compare, report, swings
+from match_hero import add_items, compare, report, swings
 from match_state import roster
 
 
@@ -22,6 +22,110 @@ class HeroTests(unittest.TestCase):
 
     def query(self, hero=107, names=None):
         return report(self.info, 12, hero, names or {})
+
+    def test_window_uses_adjacent_samples_and_inclusive_end(self):
+        self.target["death_details"] = [{"game_time_s": t, "killer_player_slot": 1}
+                                       for t in (540, 720, 721, 1350)]
+        result = report(self.info, 12, 107, {}, window=(540, 720))
+        self.assertEqual(result["interval"], self.query()["intervals"][2])
+        self.assertEqual(result["log_status"], {"kills": "complete", "deaths": "complete"})
+        self.assertEqual([e["time"] for e in result["events"]], ["10:00", "10:00", "12:00"])
+        self.assertEqual([e.get("order") for e in result["events"]], ["unknown", "unknown", None])
+        self.assertEqual(result["events"][-1]["kind"], "death")
+        self.assertFalse({"samples", "totals", "intervals", "sample_status"} & result.keys())
+        self.assertNotIn("order", self.query()["events"][1])
+        final = report(self.info, 12, 107, {}, window=(1200, "end"))
+        self.assertEqual(final["interval"], self.query()["intervals"][-1])
+        self.assertEqual([e["time"] for e in final["events"]], ["22:30"])
+        for pair in ((540, 900), (720, 540), (360, "end"), (0, 180)):
+            self.assertEqual(report(self.info, 12, 107, {}, window=pair), compare(self.info, 12, *pair))
+        self.assertEqual(report(self.info, 12, 999, {}, window=(540, 900))["status"], "not_found")
+
+    def test_window_retains_conflicting_final_totals(self):
+        self.target["net_worth"] += 1
+        self.target["kills"] += 1
+        result = report(self.info, 12, 107, {}, window=(1200, "end"))
+        self.assertEqual(result["totals"], self.query()["totals"])
+        self.assertEqual(result["end_sample"], self.query()["samples"][-1])
+        self.assertEqual(result["totals"]["checks"]["net_worth"], "conflict")
+        self.assertEqual(result["totals"]["log_checks"]["kills"], "conflict")
+
+    def test_window_missing_samples_and_credit_gaps(self):
+        self.rows.pop(3)
+        del self.target["death_details"]
+        self.players[3]["death_details"] = [{"game_time_s": 540}, {"game_time_s": 900}]
+        result = report(self.info, 12, 107, {}, window=(540, 720))
+        self.assertEqual(result["log_status"], {"kills": "complete", "deaths": "missing"})
+        self.assertEqual(result["interval"]["kills"], {"sample": None, "log": 2, "check": "missing"})
+        self.assertIsNone(result["interval"]["net_worth"])
+        result = report(self.info, 12, 107, {}, window=(720, 900))
+        self.assertEqual(result["log_status"]["kills"], "invalid")
+        self.assertEqual(result["interval"]["kills"]["check"], "invalid")
+
+    def test_items_merge_with_combat_without_guessing_order(self):
+        self.players.reverse()
+        self.target["items"] = [
+            {"item_id": i, "game_time_s": t, "account_id": 987654321, "name": "private"}
+            for i, t in ((1, 720), (1, 540), (2, 600), (1, 600), (3, 599), (3, 599), (4, 599), (2, 721))
+        ]
+        catalog = [dict(id=1, type="upgrade", name="Old", in_shop=False, disabled=True),
+                   dict(id=2, type="upgrade", name="Old"), dict(id=3, type="ability", name="Skill"),
+                   dict(id=4, type="weapon", name="Gun")]
+        result = report(self.info, 12, 107, {}, window=(540, 720))
+        add_items(result, self.info, catalog)
+        self.assertEqual(result["items_status"], "complete")
+        events = result["events"]
+        self.assertEqual([e["time"] for e in events], ["10:00"] * 4 + ["12:00"])
+        self.assertTrue(all(e["order"] == "unknown" for e in events[:4]))
+        self.assertCountEqual([e["item"] for e in events[:4] if e["kind"] == "item"],
+                              [{"id": 1, "name": "Old"}, {"id": 2, "name": "Old"}])
+        self.assertEqual(events[-1], {"kind": "item", "item": {"id": 1, "name": "Old"}, "time": "12:00"})
+        for field in ("private", "account_id", "987654321", "player_slot"):
+            self.assertNotIn(field, json.dumps(result))
+
+    def test_invalid_item_identifiers_are_never_echoed(self):
+        for invalid in (True, 0, -1, 0xffffffff, 76561198000000001):
+            self.target["items"] = [dict(game_time_s=601, item_id=invalid)]
+            result = report(self.info, 12, 107, {}, window=(540, 720))
+            add_items(result, self.info, None)
+            self.assertEqual([e["kind"] for e in result["events"]], ["kill", "kill"])
+            self.assertNotEqual(result["items_status"], "complete")
+
+    def test_items_keep_known_rows_and_mark_uncertainty(self):
+        row = {"game_time_s": 610, "item_id": 1}
+        self.target["items"] = [row, dict(row), dict(row, item_id=2), dict(row, item_id=3),
+                                dict(row, item_id=4), dict(row, item_id=True), {"game_time_s": 610}]
+        catalog = [dict(id=i, type="upgrade", name="Item") for i in (1, 2, 2)]
+        catalog.append(dict(id=4, type="upgrade", name=""))
+        result = report(self.info, 12, 107, {}, window=(540, 720))
+        add_items(result, self.info, catalog)
+        self.assertEqual(result["items_status"], "partial")
+        items = [e for e in result["events"] if e["time"] == "10:10"]
+        self.assertCountEqual([(e["kind"], e["item"]) for e in items],
+                              [("item", {"id": 1, "name": "Item"}),
+                               *[("unclassified", {"id": i}) for i in (2, 3, 4)]])
+        self.assertTrue(all(e["order"] == "unknown" for e in items))
+
+    def test_items_missing_invalid_and_bad_times(self):
+        catalog = [dict(id=1, type="upgrade", name="Item")]
+        for rows, status in ((None, "missing"), ({}, "invalid"), ([], "complete")):
+            self.target["items"] = rows
+            result = report(self.info, 12, 107, {}, window=(540, 720))
+            add_items(result, self.info, catalog)
+            self.assertEqual(result["items_status"], status)
+            self.assertEqual(len(result["events"]), 2)
+        for t in (None, True, -1, 1351, "600", 600.0):
+            self.target["items"] = [{"game_time_s": t, "item_id": 1}]
+            result = report(self.info, 12, 107, {}, window=(540, 720))
+            add_items(result, self.info, catalog)
+            self.assertEqual(result["items_status"], "partial")
+            self.assertEqual(len(result["events"]), 2)
+        self.target["items"] = [{"game_time_s": 601, "item_id": 1}]
+        for definitions, status in ((None, "missing"), ([], "invalid"), ([{"id": True}], "invalid")):
+            result = report(self.info, 12, 107, {}, window=(540, 720))
+            add_items(result, self.info, definitions)
+            self.assertEqual(result["items_status"], status)
+            self.assertEqual(result["events"][-1], {"kind": "unclassified", "item": {"id": 1}, "time": "10:01"})
 
     def test_roster_and_identity(self):
         self.assertEqual(roster(self.info, 12)[7], 1)

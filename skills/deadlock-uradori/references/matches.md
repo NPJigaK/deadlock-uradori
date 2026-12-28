@@ -64,6 +64,19 @@ python -I -B -X utf8 scripts/matches.py TOPIC 123 --hero Silver --fetch
 - English names use the versioned catalog in `build-v1` (version list 15 minutes, heroes 24 hours). Its version identifies the labels, not the match patch. A name can require two GETs beyond the single match GET. An ID can work without the catalog. Exit 1 covers unavailable data or an unresolved target. Never dump raw records, even on error.
 - A partial match may support individual facts while failing team checks. Compare `snapshot` before combining results from different calls.
 
+### Did the item come before the fight?
+
+For one hero and two adjacent observations, use the same private TOPIC and check the same `snapshot` as before. For example:
+
+```bash
+python -I -B -X utf8 scripts/matches.py TOPIC 123 --hero Silver --items 15:00 20:00 --fetch
+```
+
+- Read `events` in (start, stop], with `end` allowed as the last stop. Group ties (`order: unknown`). Check `interval` for kill and death counts from both sources and `log_status` for gaps. Keep contradictions visible. A later acquisition cannot explain an earlier kill. The log alone cannot show an item's activation, effect or continuous ownership.
+- Cite the match `endpoint` and the item URL in `catalog.sources` only for a successful lookup (`source` is `api` or `cache`). This view can need four GETs even by hero ID. The version identifies labels, not the patch played. At `end`, compare `end_sample` with `totals`.
+- Only count `item` entries. `unclassified` can include abilities. Unless `items_status` is `complete`, missing entries cannot rule out an acquisition. Even complete records for this window do not establish earlier inventory. Keep useful combat records if the catalog fails.
+- If checking by hand, match the hero and interval first. Join `players[].items[].item_id` to a unique `id` of type `upgrade` in the versioned items catalog. Sort `game_time_s` alongside credited kills and deaths in `death_details`. Array order cannot break ties. Never expose raw player rows.
+
 ## Kills and net worth at a game time
 
 For one public normal ranked match, use a private TOPIC outside the skill and up to 12 inclusive game times (M:SS or end). Replace the example ID. Omit --fetch for offline reuse.

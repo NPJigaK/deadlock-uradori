@@ -67,6 +67,61 @@ class HeroCLI(unittest.TestCase):
             self.query(*args, "--fetch", code=2)
         self.get.assert_not_called()
 
+    def test_items_require_one_hero_and_one_window(self):
+        for args in ((), ("--swings",), ("--interval", "3:00", "6:00"),
+                     ("--hero", "107", "--items", "9:00", "12:00")):
+            self.query(*args, "--items", "3:00", "6:00", "--fetch", code=2)
+        for pair in (("end", "6:00"), ("6:00", "6:00"), ("9:00", "6:00")):
+            self.query("--hero", "107", "--items", *pair, "--fetch", code=2)
+        self.get.assert_not_called()
+
+    def test_item_window_pins_version_and_reuses_all_sources(self):
+        path = "/v1/assets/items?client_version=32&language=english"
+        self.payloads[path] = [dict(id=5, type="upgrade", name="Old Gear", shopable=False)]
+        self.doc["match_info"]["players"][6]["items"] = [dict(item_id=5, game_time_s=601)]
+        before = self.query("--hero", "107", "--fetch")
+        self.assertEqual(before["requests"], 1)
+        args = ("--items", "9:00", "12:00")
+        named = self.query("--hero", "Mo & Krill", *args, "--fetch")
+        self.assertEqual((named["requests"], named["catalog"]["client"]), (3, 32))
+        self.assertEqual(named["snapshot"], before["snapshot"])
+        self.assertEqual(named["items_status"], "complete")
+        self.assertEqual(named["events"][-1]["item"], {"id": 5, "name": "Old Gear"})
+        self.assertEqual(named["interval"], before["intervals"][2])
+        self.assertTrue(named["catalog"]["sources"][-1]["endpoint"].endswith(path))
+        for flags in ((), ("--fetch",)):
+            again = self.query("--hero", "107", *args, *flags)
+            self.assertEqual(again["events"], named["events"])
+            self.assertEqual(again["requests"], 0)
+        self.assertEqual(self.get.call_count, 4)
+        plain = self.query("--hero", "107")
+        self.assertEqual(len(plain["catalog"]["sources"]), 2)
+        self.assertNotIn("items_status", plain)
+
+    def test_item_catalog_failure_preserves_hero_and_kill_records(self):
+        self.doc["match_info"]["players"][6]["items"] = [dict(item_id=5, game_time_s=601)]
+        first = self.query("--hero", "Mo & Krill", "--fetch")
+        self.get.side_effect = matches.api.Failure("http_429")
+        args = ("--hero", "Mo & Krill", "--items", "9:00", "12:00")
+        for flags, error in ((("--fetch",), "http_429"), ((), "offline_miss")):
+            view = self.query(*args, *flags)
+            self.assertEqual(view["catalog"]["error"], error)
+            self.assertEqual(view["requests"], len(flags))
+            self.assertEqual(view["snapshot"], first["snapshot"])
+            self.assertEqual(view["hero"], first["hero"])
+            self.assertEqual(view["items_status"], "missing")
+            self.assertEqual(view["events"][0]["opponent"]["name"], "Silver")
+            self.assertEqual(view["events"][-1]["kind"], "unclassified")
+            self.assertEqual(view["interval"]["kills"]["log"], 2)
+
+    def test_items_skip_lookup_on_unresolved_selection(self):
+        self.query("--hero", "Silver", "--fetch")
+        for hero, stop in (("Unknown", "6:00"), ("107", "9:00"), ("222", "6:00")):
+            r = self.query("--hero", hero, "--items", "3:00", stop, "--fetch", code=1)
+            self.assertEqual(r["requests"], 0)
+            self.assertNotIn("events", r)
+        self.assertEqual(self.get.call_count, 3)
+
     def test_select_by_name_and_reuse_by_id_and_team(self):
         v = self.query("--hero", "mo & krill", "--fetch")
         self.assertEqual(v["requests"], 3)
