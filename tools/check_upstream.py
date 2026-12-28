@@ -18,7 +18,7 @@ UPSTREAM_FILES = frozenset({
 MODULES = {Path(name).stem for name in UPSTREAM_FILES if name.endswith(".py")}
 URADORI_FILES = frozenset({
     "deadlock_api.py", "item_stats.py", "matches.py", "match_state.py", "match_discovery.py",
-    "build.py", "build_code.py", "build_plan.py",
+    "build.py", "build_code.py", "build_plan.py", "asset_catalog.py", "match_hero.py",
 })
 INLINE_LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))")
@@ -103,7 +103,11 @@ def check_imports(path: Path, *, local=False) -> list[str]:
         unbundled.discard("deadlock_api")
         if path.name == "build.py":
             unbundled.difference_update({"build_code", "build_plan"})
-        if path.name in {"matches.py", "match_discovery.py"}:
+        if path.name in {"matches.py", "build.py"}:
+            unbundled.discard("asset_catalog")
+        if path.name == "matches.py":
+            unbundled.discard("match_hero")
+        if path.name in {"matches.py", "match_discovery.py", "match_hero.py"}:
             unbundled.discard("match_state")
         if path.name == "match_discovery.py":
             unbundled.discard("matches")

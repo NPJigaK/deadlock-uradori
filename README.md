@@ -86,6 +86,8 @@ The host can research public sources and track evidence without Python. **The op
 
 To [create a build for import](skills/deadlock-uradori/references/build.md), try “Start from scratch with Rat King. Widen the grenade blast, shorten the banner cooldown and give me an import code and purchase costs.” To adapt a public build, include the hero, build ID and any specific change, such as “Move Compress Cooldown to the banner and keep the other targets.” A host with Python can generate the code locally. Review the suggested targets in Deadlock before saving.
 
+For a public ranked match, give the match ID and hero name. Try “After 20 minutes, who did Graves kill, who killed her, and how much did her net worth change?” The [hero timeline](skills/deadlock-uradori/references/matches.md#one-heros-timeline) shows recorded times and flags differences between the death log and cumulative stats.
+
 ## Help investigate a missed lead
 
 [Open an issue](https://github.com/NPJigaK/deadlock-uradori/issues) with a question, the patch or time period, what was missed and a public link or synthetic reproduction. Reports of failed searches, better native-language terms, inaccessible evidence and incorrect assumptions are especially useful. Exclude private account details, game histories, credentials, raw sessions and private media.

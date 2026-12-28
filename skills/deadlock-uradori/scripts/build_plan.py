@@ -69,12 +69,6 @@ def validate(plan):
         validate_route(route, selected)
 
 
-def catalog(doc):
-    require(isinstance(doc, list) and doc and all(isinstance(x, dict) and positive(x.get("id")) for x in doc),
-            "invalid catalog")
-    return doc
-
-
 def unique(rows, reason):
     require(len(rows) == 1, reason)
     return rows[0]

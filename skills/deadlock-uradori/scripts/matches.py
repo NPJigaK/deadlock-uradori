@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Read public match headers or checked game-clock facts into a private topic."""
+"""Read public match headers, team snapshots or a hero's timeline in a private topic."""
 
 import argparse
 from collections import Counter
@@ -16,11 +16,10 @@ from itertools import batched
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
-if "deadlock_api" in sys.modules and getattr(sys.modules["deadlock_api"], "__file__", None) != str(SCRIPTS / "deadlock_api.py"):
-    raise ImportError("Conflicting deadlock_api module. Run this CLI in an isolated Python process.")
+for name in ("deadlock_api", "match_state", "match_hero", "asset_catalog"):
+    if name in sys.modules and getattr(sys.modules[name], "__file__", None) != str(SCRIPTS / f"{name}.py"):
+        raise ImportError(f"Conflicting {name} module. Run this CLI in an isolated Python process.")
 import deadlock_api as api
-if "match_state" in sys.modules and getattr(sys.modules["match_state"], "__file__", None) != str(SCRIPTS / "match_state.py"):
-    raise ImportError("Conflicting match_state module. Run this CLI in an isolated Python process.")
 import match_state
 
 PATH = "/v1/matches/metadata?include_info=true&match_ids="
@@ -47,6 +46,17 @@ def match_id(text):
     if not re.fullmatch("[1-9][0-9]{0,18}", text) or not valid_id(int(text)):
         raise argparse.ArgumentTypeError("expected a positive decimal match ID")
     return int(text)
+
+
+def hero_arg(text):
+    text = text.strip()
+    if re.fullmatch(r"[1-9][0-9]{0,9}", text):
+        from match_hero import valid_hero_id
+        if valid_hero_id(int(text)):
+            return int(text)
+    if not text.isprintable() or len(text) > 100 or not any(c.isalpha() for c in text):
+        raise argparse.ArgumentTypeError("expected an English hero name or positive hero ID")
+    return text
 
 
 def unique_fields(pairs):
@@ -168,12 +178,13 @@ def cached(folder, wanted):
     return hits, report["invalid_snapshots"], report["expired_snapshots"]
 
 
-def record(folder, path, limit, max_ids, online, decode):
+def record(folder, path, limit, max_ids, online, decode, *, tie_rank=None):
     """Read the newest valid full response for one fixed query, or fetch it once."""
     url = "https://" + api.HOST + path
     report = dict(endpoint=url, requests=0, invalid_snapshots=0, expired_snapshots=0)
 
     hit = None
+    ambiguous = False
     for ids, body, stamp, digest in snapshots(folder, url, limit, max_ids, report):
         try:
             actual, result = decode(decode_json(body))
@@ -184,6 +195,17 @@ def record(folder, path, limit, max_ids, online, decode):
             continue
         if hit is None or stamp > hit["fetched_at"]:
             hit = dict(result, source="cache", fetched_at=stamp, snapshot=digest)
+            ambiguous = False
+        elif tie_rank and stamp == hit["fetched_at"]:
+            # A partial personal record and a team refresh may share a second.
+            rank, current = tie_rank(result), tie_rank(hit)
+            if rank > current:
+                hit = dict(result, source="cache", fetched_at=stamp, snapshot=digest)
+                ambiguous = False
+            elif rank == current and digest != hit["snapshot"]:
+                ambiguous = True
+    if ambiguous:
+        return dict(report, error="ambiguous_snapshots")
     if hit is not None:
         return dict(report, **hit)
     if not online:
@@ -208,6 +230,52 @@ def state(folder, key, times, online):
     def decode(doc):
         return [key], match_state.report(doc, key, times)
     return record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode)
+
+
+def hero_timeline(topic, folder, key, hero, online):
+    import asset_catalog
+    import match_hero
+
+    # Select by roster validity, not by whether this hero is present.
+    # Keep the existing, stricter team and discovery cache checks separate.
+    def decode(doc):
+        match_state.roster(doc["match_info"], key)
+        return [key], {"info": doc["match_info"]}
+
+    def supports_team(candidate):
+        try:
+            match_state.timeline(candidate["info"], key)
+            return True
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+            return False
+
+    with cache_lock(topic, folder, online):
+        result = record(folder, detail_path(key), DETAIL_LIMIT, 1, online, decode, tie_rank=supports_team)
+    info = result.pop("info", None)
+    if info is None:
+        return result
+
+    # Never hold the match lock during name resolution. Numeric selectors
+    # can use a warm catalog but must not require another request.
+    catalog = {"requests": 0, "sources": []}
+    try:
+        names = asset_catalog.hero_names(topic, online and isinstance(hero, str), catalog)
+    except api.Failure as exc:
+        catalog["error"] = str(exc)
+        names = {}
+    except (OSError, ValueError, RuntimeError):
+        catalog["error"] = "catalog_unavailable"
+        names = {}
+    result.update(match_id=key, catalog=catalog, requests=result["requests"] + catalog["requests"])
+    if isinstance(hero, str):
+        if not names:
+            return dict(result, error="catalog_unavailable")
+        matches = [i for i, name in names.items() if name.casefold() == hero.casefold()]
+        if len(matches) != 1:
+            return dict(result, error="unknown_or_ambiguous_name")
+        hero = matches[0]
+    result.update(match_hero.report(info, key, hero, names))
+    return result
 
 
 def cache_lock(topic, folder, online):
@@ -280,26 +348,34 @@ def main():
     parser.add_argument("--at", nargs="+", action="extend", type=match_state.clock_arg, metavar="M:SS",
                         help="one public ID only: up to 12 game times or end, inclusive")
     parser.add_argument("--details", action="store_true", help="include match records and per-ID errors")
+    parser.add_argument("--hero", type=hero_arg, metavar="NAME_OR_ID", action="append",
+                        help="one public ID only: personal net worth and kill/death timeline")
     args = parser.parse_args()
+    if args.hero and (len(args.hero) != 1 or len(args.ids) != 1 or args.at or args.details):
+        parser.error("--hero needs one hero, one match ID and no --at or --details")
     if args.at and (len(args.ids) != 1 or len(args.at) > 12 or args.details):
         parser.error("--at needs one ID, up to 12 times and no --details")
     if len(args.ids) > 180:
         parser.error("split requests into groups of at most 180 IDs")
     try:
         topic = args.topic.resolve()
-        folder = topic / (f"match-state-v1-{args.ids[0]}" if args.at else "match-info-v1")
-        with cache_lock(topic, folder, args.fetch):
-            if args.at:
-                report = state(folder, args.ids[0], args.at, args.fetch)
-            else:
-                report = collect(folder, args.ids, args.fetch)
+        single = args.at or args.hero
+        folder = topic / (f"match-state-v1-{args.ids[0]}" if single else "match-info-v1")
+        if args.hero:
+            report = hero_timeline(topic, folder, args.ids[0], args.hero[0], args.fetch)
+        else:
+            with cache_lock(topic, folder, args.fetch):
+                if args.at:
+                    report = state(folder, args.ids[0], args.at, args.fetch)
+                else:
+                    report = collect(folder, args.ids, args.fetch)
     except ValueError as exc:
         parser.error(str(exc))
     except (OSError, RuntimeError):
         parser.error("cannot access or lock the match cache")
-    if args.at:
+    if single:
         print(json.dumps(report, allow_nan=False, separators=(",", ":")))
-        return 1 if "error" in report else 0
+        return int("error" in report or report.get("status", "ok") != "ok")
     if not args.details:
         del report["matches"]
         report["error_counts"] = Counter(e["reason"] for e in report.pop("errors"))
