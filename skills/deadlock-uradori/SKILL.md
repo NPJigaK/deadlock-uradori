@@ -76,7 +76,7 @@ The host searches and interprets evidence. In Gear 2, use the bundled Python 3.1
 Otherwise track leads and verify sources in the host.
 For a win from a kill deficit without a match ID, [find one example](references/matches.md) with `python -I -B scripts/match_discovery.py TOPIC YYYY-MM-DD --at M:SS --kills-behind N --fetch`. This checks the 60 highest IDs on a UTC day (normal ranked, 20+ minutes). Append other times after the first. Add `--assets-behind N` only for a required net worth deficit at the first time. Copy `endpoint` and, when present, `detail.endpoint` verbatim as source links. Name the winning team. For each requested time give both kill counts (winner first) and the signed net worth gap. Flag conflicts or missing values per field. Distinguish unresolved records from exclusions.
 
-For [public matches](references/matches.md), run `python -I -B scripts/matches.py TOPIC ID` with one of these views. Use a private TOPIC outside the skill. Add `--fetch` only for public IDs when needed. Never print raw players or account IDs.
+For [public matches](references/matches.md), run `python -I -B scripts/matches.py TOPIC ID` with one of these views. Use a private TOPIC outside the skill. Add `--fetch` only for public IDs when needed. Never print raw players or account IDs. Link the match `endpoint` and, for hero names, the `/assets/heroes` endpoint in `catalog.sources` whose `source` is `api` or `cache`.
 
 - `--swings` to find **when and whom to watch** from a match ID. Distinguish the last net worth overtake from the largest change. For a whole-match answer check both `unverified_end` and `end_from_totals` against the earlier intervals, even if the last sample is flat.
 - `--hero Silver` for one hero's net worth, kills, deaths, opponents and times.
