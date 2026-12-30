@@ -13,11 +13,13 @@ python -I -B -X utf8 scripts/item_stats.py --order-record DIR HERO START END A B
 
 Fetch makes four public GETs. Reuse the whole snapshot offline. Cite all four source links (`all`, `ab`, `ba`, `common`) with UTC. The API caches each query separately for an hour, so responses can reflect different updates. On error report the gap without retrying. For manual checks use [the API definition](https://api.deadlock-api.com/openapi.json). Require both IDs via `include_item_ids=A,B`, `min_matches=1`, normal items and identical filters for all four queries. Compare no order constraint, `item_order=A,B`, the reverse, and both parameters together. Order alone admits buyers missing one item.
 
-Report the two exclusive groups and the common count separately. For a gap copy `ba_minus_ab_pp` (B first minus A first, percentage points). Never subtract displayed rates. The tool checks wins, losses and match-weighted time totals before subtracting the common group from each direction. Only the common count appears in the summary. Check `common.json` for other fields. If the common response is empty, zero is inferred only from matching totals. Times are estimates. The data cannot establish individual ties, consecutive buys, causation or what to buy in every match. Do not apply these splits to single-item rates.
+Order uses each item's first recorded time. Equal times pass both filters. Report the two exclusive groups and the common count separately. The tool checks wins, losses and total purchase seconds before subtracting the overlap. Check `common.json` for details. If the common response is empty, zero is inferred only from matching totals.
+
+Label counts as API purchase records. Rebuying an item can add rows to `matches`, wins, losses and mean purchase times. Even equal counts for the two items cannot establish unique match counts, per-match win rates or mean first-buy times. If the question requires those figures, disclose the gap. For the observed gap copy `ba_minus_ab_pp` (B first minus A first, percentage points). Never subtract displayed rates or infer consecutive buys or causation.
 
 ## Fetch and check single-item metrics
 
-Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for match counts, buyer win rates and buy times. Supply the hero ID, first and last UTC dates, then up to 100 item IDs.
+Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for purchase record counts, win rates and mean buy times. Rebuys can count more than once in `matches`. Supply the hero ID, first and last UTC dates, then up to 100 item IDs.
 
 Append `--check ITEM FIELD VALUE UNIT` for each supported single-item figure. Choose `FIELD` from the supported metrics below. Copy `VALUE` and `UNIT` from the claim, even when the unit is wrong. For a purchase count described as matches, use `--check 123 purchases 146 matches`.
 

@@ -225,6 +225,7 @@ def order_sample(body, ids):
     if data == []:
         return None
     a, b = select(data, ids, None)
+    # Other items can have more rows than either selected item due to rebuys.
     for row in (a, b):
         measurements("item-stats", row)
     require(all(a[key] == b[key] for key in ("matches", "wins", "losses")),
@@ -254,7 +255,8 @@ def order_result(samples, ids, sources):
         matches = wins + losses
         require(min(wins, losses, ta, tb) >= 0 and matches > 0, "no comparable exclusive samples")
         totals = (ta, tb)
-        require(totals[first] < totals[1 - first], "inconsistent purchase times")
+        # Order uses first occurrences, but means include rebuys. No minimum gap per row.
+        require(totals[first] < totals[1 - first], "cannot confirm order from mean purchase times")
         times = {}
         for item, total in zip(ids, totals):
             m, s = divmod(int(rounded(Decimal(total) / matches, "1")), 60)
@@ -271,8 +273,9 @@ def order_result(samples, ids, sources):
     return {"both_items": overall[0] + overall[1], "common_excluded": sum(shared[:2]),
             "common_response_empty": common is None, "exclusive": groups,
             "ba_minus_ab_pp": str(delta),
-            "interpretation": "Both groups exclude matches satisfying both order filters. Times estimated by match weighting. "
-                              "Selected buyers, not a causal effect or adjacent purchases.",
+            "interpretation": "Order uses first recorded times, excluding ties. Counts (including matches), "
+                              "win rates and mean times use purchase rows, which can include rebuys. "
+                              "Unique matches, consecutive buys and causation are unverified.",
             "sources": sources}
 
 
@@ -291,7 +294,6 @@ def read_order(folder, hero, start, end, items, checks):
         samples.append(order_sample(body, ids))
         sources[name] = {"url": record["url"], "utc": record["utc"]}
     return order_result(samples, ids, sources)
-
 
 
 def capture(mode, folder, hero, start, end, items, checks):

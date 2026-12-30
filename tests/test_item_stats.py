@@ -262,7 +262,7 @@ class OrderTests(unittest.TestCase):
 
     def test_exclusive_rates_weighted_times_and_replay(self):
         for rows in self.rows:
-            rows.append(dict(ORDINARY, item_id=3))
+            rows.append(dict(ORDINARY, item_id=3, wins=1, losses=0, matches=1, avg_buy_time_s=120))
         result = self.capture()
         self.assertEqual(self.get.call_count, 4)
         for call, suffix in zip(self.get.call_args_list, (
@@ -282,6 +282,24 @@ class OrderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.replay(("2", "1"))
         self.get.assert_not_called()
+
+    def test_unrelated_rebuy_can_outnumber_the_selected_pair(self):
+        rows = self.pair(0, 1, 1117, 1857)
+        rows.append(dict(ORDINARY, item_id=3, matches=2, wins=0, losses=2, avg_buy_time_s=1602))
+        body = json.dumps(rows)
+        self.assertEqual(stats.order_sample(body, [1, 2]), (0, 1, 1117, 1857))
+        with self.assertRaisesRegex(ValueError, "different samples"):
+            stats.order_sample(body, [1, 3])
+
+    def test_first_purchase_order_can_have_a_subsecond_mean_gap(self):
+        # One win with A at 50 and 70, B at 55 and 66. One loss with the IDs reversed.
+        # Each direction has two purchases per item but only one second between totals.
+        self.rows = [self.pair(2, 4, 241, 241), self.pair(2, 2, 120, 121),
+                     self.pair(0, 2, 121, 120), []]
+        result = self.capture()
+        self.assertEqual(result["ba_minus_ab_pp"], "-100.00")
+        self.assertEqual([g["matches"] for g in result["exclusive"]], [2, 2])
+        self.assertIn("purchase rows", result["interpretation"])
 
     def test_rate_difference_at_a_half_tie(self):
         a, b = (7, 68, 75, 150), (245, 2155, 4800, 2400)
@@ -350,7 +368,6 @@ class OrderTests(unittest.TestCase):
         self.assertFalse((self.folder / "request.jsonl").exists())
         with self.assertRaises(OSError):
             self.replay()
-
 
 
 if __name__ == "__main__":
