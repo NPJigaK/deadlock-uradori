@@ -6,6 +6,7 @@ These headers cannot show who contested a rift, player ranks or the effect of gi
 Follow the [comparison checks](search-routes.md#4-fair-comparisons) before drawing conclusions.
 
 Use a location accessible only to you and the agent. Raw responses may contain player identifiers. If a Windows sandbox cannot write a private cache, use a host with private storage or consult the public source directly. Do not grant broader permissions.
+For a manual check of a public match, read `https://api.deadlock-api.com/v1/matches/ID/metadata?disable_steam=true` privately. Verify the match ID and cite the URL. Use public hero IDs unless you can cite a matching hero catalog. Never display player records or account IDs.
 
 ## Find one comeback example
 

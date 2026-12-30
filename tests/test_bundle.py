@@ -139,6 +139,15 @@ class BundleTests(unittest.TestCase):
         self.assert_success(result)
         self.assertEqual(json.loads(result.stdout)["total"], 0)
 
+    def test_corpus_summary_flags_a_broken_log_even_on_success(self):
+        topic = self.root / "topic"
+        (topic / "sources").mkdir(parents=True)
+        (topic / "fetch-log.jsonl").write_bytes(b'{"url":\n')
+        result = self.run_python(self.upstream / "corpus.py", "rebuild", topic)
+        self.assert_success(result)
+        self.assertIn("保存0", result.stdout)
+        self.assertIn("壊れた記録1", result.stdout)
+
     def test_modified_missing_and_extra_upstream_files(self):
         source = self.upstream / "fetch.py"
         original = source.read_bytes()
