@@ -21,20 +21,22 @@ Label counts as API purchase records. Rebuying an item can add rows to `matches`
 
 Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for purchase record counts, win rates and mean buy times. Rebuys can count more than once in `matches`. Supply the hero ID, first and last UTC dates, then up to 100 item IDs.
 
-Append `--check ITEM FIELD VALUE UNIT` for each supported single-item figure. Choose `FIELD` from the supported metrics below. Copy `VALUE` and `UNIT` from the claim, even when the unit is wrong. For a purchase count described as matches, use `--check 123 purchases 146 matches`.
+Append `--check ITEM FIELD VALUE UNIT` for each supported single-item figure. Copy `VALUE` and `UNIT` from the claim, even when the unit is wrong. Only WPA records have a `purchases` field. If a source calls 146 WPA purchases “146 matches”, use `--fetch wpa` with `--check ITEM purchases 146 matches`. Expect a unit mismatch.
 
 `VALUE` accepts plain decimals with up to 20 integer digits and 12 fractional digits. For differences or values outside that format, omit only that check. Still select the relevant items and verify the figure and unit against the original response.
 
 ```bash
-python -I -B -X utf8 scripts/item_stats.py --fetch wpa DIR 84 2026-12-16 2026-12-22 123 456 --check 123 wpa +0.125 %
+python -I -B -X utf8 scripts/item_stats.py --fetch wpa DIR HERO START END ITEM
 ```
+
+Use numeric IDs and UTC dates (`YYYY-MM-DD`). For a claim of `+0.125%` WPA, append `--check ITEM wpa +0.125 %`. This deliberately tests the wrong unit.
 
 The command creates DIR itself (e.g. `../sample` from the skill directory). It makes one public GET without credentials, redirects or retries. Respect rate limits. Never repeat the GET on a mismatch or missing row. If both files exist, reuse them to check the available items.
 
 ## Reuse offline
 
 ```bash
-python -I -B -X utf8 scripts/item_stats.py --record DIR/response.json DIR/request.jsonl 84 2026-12-16 2026-12-22 123 456
+python -I -B -X utf8 scripts/item_stats.py --record DIR/response.json DIR/request.jsonl HERO START END ITEM
 ```
 
 Use this for the same snapshot. Live data can change even for past dates. Cite the original URL and retrieval time. Discard temporary files after research. For other recorded direct GETs, supply the exact UTF-8 response and a JSONL file with one matching record (`url`, ISO `utc`, lowercase `sha256`, optional byte `size`, row `count`, `file`, `seconds`). Each file is limited to 4 MiB. The digest checks consistency, not authenticity or freshness.

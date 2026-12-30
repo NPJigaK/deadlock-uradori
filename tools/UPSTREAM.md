@@ -11,7 +11,7 @@ The guides share names so a maintainer can compare related decisions. They conta
 | Guide | What to compare |
 |---|---|
 | [SKILL.md](../skills/deadlock-uradori/SKILL.md) | When to deepen a search and how to present uncertainty |
-| [references/theory.md](../skills/deadlock-uradori/references/theory.md) | Examples of missed conditions and [the original rationale and trial design](https://github.com/NPJigaK/deadlock-uradori/blob/62e8debcb174bafb08d4fb0b9195457e2437acea/skills/deadlock-uradori/references/theory.md) |
+| [Original rationale and trial design](https://github.com/NPJigaK/deadlock-uradori/blob/62e8debcb174bafb08d4fb0b9195457e2437acea/skills/deadlock-uradori/references/theory.md) | Historical examples and evaluation criteria for maintainers |
 | [references/search-routes.md](../skills/deadlock-uradori/references/search-routes.md) | How to follow a clue across players, languages and patches |
 | [references/gear2.md](../skills/deadlock-uradori/references/gear2.md) | How to plan branches, preserve sources, check quotes and decide when to stop |
 

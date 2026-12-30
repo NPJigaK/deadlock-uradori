@@ -1,7 +1,7 @@
 # Search routes for Deadlock
 
 Use this during steps 1 and 2 of [SKILL.md](../SKILL.md) to choose a route or find a missing kind of evidence.
-Ten translated guides can still leave the only recorded failure untouched.
+Check whether multiple guides all cite the same test.
 
 ## Contents
 
@@ -38,8 +38,8 @@ Keep exploring beyond venues that worked before.
 
 ## 4. Fair comparisons
 
-- **Counterplay and damage.** Write the event order from cast through application, delay, impact, immunity and interruption. Distinguish a cleanse from prevention. A mark can survive protection while its later impact is blocked. Check each transition before recommending a timing window. Put both effects on one clock, include cast time and latency if known, and test the boundary on either side. Show the formula and an example with units.
-- **Movement and maps.** Distinguish the same object from the same contact plane. Check height, angle, speed, charges, intervening abilities and geometry changes by patch. Use an alternate route that achieves the same tactical result as a comparison.
+- **Counterplay and damage.** Write the event order from cast through application, delay, impact, immunity and interruption. Distinguish a cleanse from prevention. Check whether protection stops the initial effect, the delayed hit or both. Check each transition before recommending a timing window. Put both effects on one clock, include cast time and latency if known, and test the boundary on either side. Show the formula and an example with units.
+- **Movement and maps.** Check the exact surfaces used for takeoff and landing. Include any ledges touched en route. Check height, angle, speed, charges, intervening abilities and geometry changes by patch. Use an alternate route that achieves the same tactical result as a comparison.
 - **Builds and economy.** Compare what can be bought at that minute, the competing use of souls or slots, prerequisites and the opponent's response. Separate proposed build order from purchases observed in play. For a novel build, predict a timing advantage and state when to abandon it.
 - **Match and population data.** Align patch range, mode, rank, sample size, denominator and time at risk. Verify units on a small sample before combining tables. Compare choices at the time a player could make them. Late purchases select for long games and players who could afford them. Check a plausible subgroup reversal and report missing coverage. A correlation cannot establish a causal benefit.
 - **Drafts and team strategy.** Check match identity, series, side, pick order, bans, available roster, draft state and timestamp. Separate tournament rules from matchmaking. A result alone cannot show the intended plan. Check a lost game or a round when the team changed approach.

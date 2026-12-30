@@ -4,7 +4,7 @@ Follow steps 0–4 in [SKILL.md](../SKILL.md) throughout. The host searches, ins
 
 ## On every host
 
-- Track each decisive question separately. Check the actor, targets and number of casts. Two casts rescuing one ally twice leave open whether a single cast can rescue two allies.
+- Track each decisive question separately. Check who cast what, how many times and on which targets.
 - Give independent researchers the question and limits without your answer or favored sources. Working alone, change methods and report limits on independence. Before collecting new test evidence, record your prediction and what would favor a rival.
 - Track queries, source opens, observed requests and retries separately. Snippets do not count as opened documents. For a hard request cap use a bounded method or leave the source unresolved.
 - For each consequential claim keep the question, version or date, state and timing, source and underlying origin, exact lines or media interval, observation and what could change the decision. Separate quotations from translations. Check quantities, signs and units against the original. Compare conflicting accounts side by side. Even a matching quote can describe the wrong patch or mode.
@@ -22,7 +22,7 @@ Give each decisive question its own issue ID and branch. Write the two arrays to
 `issues.json`
 
 ```json
-[{"id":"I1","question":"Under which conditions can the same wall be used twice?"}]
+[{"id":"I1","question":"Can Vindicta's ult stun without items or help from another hero?"}]
 ```
 
 `roots.json`
@@ -35,7 +35,7 @@ Give each decisive question its own issue ID and branch. Write the two arrays to
 ```
 
 ```bash
-python -B -X utf8 scripts/imozuru/frontier.py init TOPIC --gear 2 --question "Can the same wall be used twice?" --issues-json ISSUES_FILE --roots-json ROOTS_FILE --no-auto-gear3 --json
+python -B -X utf8 scripts/imozuru/frontier.py init TOPIC --gear 2 --question "Does Vindicta's ult cause a stun on its own?" --issues-json ISSUES_FILE --roots-json ROOTS_FILE --no-auto-gear3 --json
 python -B -X utf8 scripts/imozuru/frontier.py next TOPIC --limit 2 --json
 ```
 
@@ -91,7 +91,7 @@ Write actual hits and evidence to a JSON file. Replace file, line, quote, URL an
   "grounded": [{
     "url":"https://attempt.example/run",
     "issue_id":"I1",
-    "quote":{"file":"attempt-01.md","line":2,"text":"The second attempt failed."}
+    "quote":{"file":"attempt-01.md","line":2,"text":"I only tested with my full build equipped."}
   }]
 }
 ```
@@ -102,22 +102,22 @@ For blocked or empty results choose the appropriate outcome from `record --help`
 python -B -X utf8 scripts/imozuru/frontier.py record TOPIC --node R2 --job check1 --attempt a1 --outcome grounded --input OBSERVATION_FILE --json
 ```
 
-Inspect `earned` and `rejected` even on exit code zero. Trace rejections to the source. Never edit evidence to make it pass. Check the issue ID yourself. The tool cannot tell whether a quote answers that question.
+Inspect `earned` and `rejected` even on exit code zero. Trace rejections to the source. Never edit evidence to make it pass. Check the issue ID yourself. A full-build test alone leaves the no-item question open, even if the quote matches.
 
 Translations may share one origin. Keep distinct conditions and corrections in your notes even without new origin credit. Replies differing only by URL fragment may share one key. Keep post IDs, dates and exact links. Prefer one capture with both passages. On `quote_file_mismatch` read the reply directly and distinguish manual verification from tool acceptance.
 
 ### Track leads and close issues
 
-Register a named lead when found.
+Register a lead only if the source names it.
 
 ```bash
-python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --add --name "Clip X" --source attempt-01.md --line 3 --json
+python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --add --name "No-item test" --source attempt-01.md --line 3 --json
 ```
 
 Verify only the proposition checked. Mark an issue `satisfied` only after verifying the claim and earning grounded credit for that issue. For visual evidence alone, keep the timestamped note and leave the tool status open.
 
 ```bash
-python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --verify --name "Clip X" --url EVIDENCE_URL --json
+python -B -X utf8 scripts/imozuru/frontier.py entity TOPIC --verify --name "No-item test" --url EVIDENCE_URL --json
 python -B -X utf8 scripts/imozuru/frontier.py issue TOPIC --id I1 --status satisfied --json
 ```
 
