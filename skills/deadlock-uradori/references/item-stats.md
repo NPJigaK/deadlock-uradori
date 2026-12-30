@@ -11,11 +11,17 @@ python -I -B -X utf8 scripts/item_stats.py --fetch order DIR HERO START END A B
 python -I -B -X utf8 scripts/item_stats.py --order-record DIR HERO START END A B
 ```
 
-Fetch makes four public GETs. Reuse the whole snapshot offline. Cite all four source links (`all`, `ab`, `ba`, `common`) with UTC. The API caches each query separately for an hour, so responses can reflect different updates. On error report the gap without retrying. For manual checks use [the API definition](https://api.deadlock-api.com/openapi.json). Require both IDs via `include_item_ids=A,B`, `min_matches=1`, normal items and identical filters for all four queries. Compare no order constraint, `item_order=A,B`, the reverse, and both parameters together. Order alone admits buyers missing one item.
+Fetch makes four public GETs, each cached separately for an hour. Reuse all four responses together offline. Cite all four source links (`all`, `ab`, `ba`, `common`) with UTC. On error, explain why the comparison is unavailable without retrying. For manual checks use [the API definition](https://api.deadlock-api.com/openapi.json). Require both IDs via `include_item_ids=A,B`, `min_matches=1`, normal items and identical filters for all four queries. Compare no order constraint, `item_order=A,B`, the reverse, and both parameters together. Order alone admits buyers missing one item.
 
-Order uses each item's first recorded time. Equal times pass both filters. Report the two exclusive groups and the common count separately. The tool checks wins, losses and total purchase seconds before subtracting the overlap. Check `common.json` for details. If the common response is empty, zero is inferred only from matching totals.
+Order uses each item's first recorded time. Ties pass both filters. The tool checks `ab + ba − common = all` for wins, losses and each item's total purchase seconds, then subtracts the reported overlap (`common.json`) from both directions. Apply the same checks manually if working without the tool. Infer zero from an empty common response only if all totals balance.
 
-Label counts as API purchase records. Rebuying an item can add rows to `matches`, wins, losses and mean purchase times. Even equal counts for the two items cannot establish unique match counts, per-match win rates or mean first-buy times. If the question requires those figures, disclose the gap. For the observed gap copy `ba_minus_ab_pp` (B first minus A first, percentage points). Never subtract displayed rates or infer consecutive buys or causation.
+**After subtraction, stop if either group is empty or any count or time total is negative.** Explain why the win-rate gap is unavailable. Otherwise report both groups and the overlap separately.
+
+Use the tool's `ba_minus_ab_pp`. By hand, use the remaining counts to compute `100 × (B-first wins / B-first records − A-first wins / A-first records)`. Never subtract displayed rates. Round only the final gap to two decimals, ties away from zero. Keep the limitation with the estimate in the player's language.
+
+> B first minus A first is an estimated [signed gap] percentage points across purchase records. This assumes one snapshot. Separate cache updates can reverse the lead even when totals balance.
+
+Label counts as API purchase records. Rebuys can add rows to `matches`, wins, losses and mean purchase times. Even equal counts for both items cannot establish unique match counts, per-match win rates or mean first-buy times. Disclose that gap when asked. Never infer consecutive buys or causation.
 
 ## Fetch and check single-item metrics
 

@@ -323,6 +323,21 @@ class OrderTests(unittest.TestCase):
         self.assertTrue(result["common_response_empty"])
         self.assertEqual(result["exclusive"][0]["estimated_mean_mm_ss"][1], "1:00")
 
+    def test_balanced_totals_do_not_prove_a_shared_snapshot(self):
+        # Each new win adds a tie at 100 seconds. If both directions lag by
+        # one win and the overlap lags by two, every total still balances.
+        for total, ab, ba, common, overlap, gap in [
+            ((3, 5, 606, 850), (2, 4, 386, 690), (1, 1, 220, 160), None, 0, "16.67"),
+            ((4, 5, 706, 950), (3, 4, 486, 790), (2, 1, 320, 260), (1, 0, 100, 100), 1, "16.67"),
+            ((3, 5, 606, 850), (3, 4, 486, 790), (2, 1, 320, 260), (2, 0, 200, 200), 2, "-20.00"),
+        ]:
+            with self.subTest(common=common):
+                result = stats.order_result([total, ab, ba, common], [1, 2], {})
+                self.assertEqual(result["ba_minus_ab_pp"], gap)
+                self.assertEqual(result["common_excluded"], overlap)
+                self.assertIn("snapshot", result["interpretation"])
+                self.assertIn("reverse", result["interpretation"])
+
     def test_bad_inputs_before_network(self):
         for args in [(("1",),), (("1", "1"),), (("1", "2", "3"),), (("1", "2"), [("1", "wins", "1", "wins")])]:
             with self.assertRaises(ValueError):

@@ -273,8 +273,11 @@ def order_result(samples, ids, sources):
     return {"both_items": overall[0] + overall[1], "common_excluded": sum(shared[:2]),
             "common_response_empty": common is None, "exclusive": groups,
             "ba_minus_ab_pp": str(delta),
-            "interpretation": "Order uses first recorded times, excluding ties. Counts (including matches), "
-                              "win rates and mean times use purchase rows, which can include rebuys. "
+            "interpretation": "Estimates assume all four queries reflect the same snapshot. "
+                              "Separate cache updates can reverse the lead even when totals balance. "
+                              "Order uses first recorded times. Only reported ties are subtracted. "
+                              "Counts (including matches), win rates and mean times use purchase rows, "
+                              "which can include rebuys. "
                               "Unique matches, consecutive buys and causation are unverified.",
             "sources": sources}
 
