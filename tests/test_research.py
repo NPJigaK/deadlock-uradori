@@ -6,6 +6,7 @@ Run from the repository root with:
 
 from contextlib import redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -18,6 +19,37 @@ scripts = Path(__file__).resolve().parents[1] / "skills" / "deadlock-uradori" / 
 sys.path.insert(0, str(scripts))
 import frontier
 import ingest
+
+
+class SaturationProbeTest(unittest.TestCase):
+    def test_probe_before_logging_fresh_hits(self):
+        hits = [{"route": route, "url": f"https://{route}.example/{i}"}
+                for route in ("guide", "retest") for i in range(4)]
+        stamp = "2026-01-01T00:00:01Z"
+        failures = "".join(
+            json.dumps({"name": f"hit-{i}", "url": hit["url"], "status": "FAIL", "at": stamp}) + "\n"
+            for i, hit in enumerate(hits)
+        )
+
+        # Each probe records its own hits, so compare independent topics.
+        for case, log, cutoff, known in (
+            ("probe first", "", None, 0),
+            ("fetch first", failures, None, 8),
+            ("earlier cutoff", failures, "2026-01-01T00:00:00Z", 0),
+            ("same second", failures, stamp, 8),
+        ):
+            with self.subTest(case=case), TemporaryDirectory() as directory:
+                topic = Path(directory)
+                state = frontier.init_frontier(topic, "Any new leads?", gear=2, no_auto_gear3=True)
+                # Isolate the known-URL decision from unresolved issues.
+                state["issues"][0]["status"] = "satisfied"
+                frontier.save_frontier(topic, state)
+                if log:
+                    (topic / "fetch-log.jsonl").write_text(log, encoding="utf-8")
+                result = frontier.run_saturation_probe(topic, hits, fetch_cutoff=cutoff)
+                self.assertEqual(result["total_hits"], len(hits))
+                self.assertEqual(result["known_hits"], known)
+                self.assertEqual(result["stop_candidate"], known == len(hits))
 
 
 class RescueTargetTest(unittest.TestCase):

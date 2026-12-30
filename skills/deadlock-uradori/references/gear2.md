@@ -9,7 +9,7 @@ Follow steps 0–4 in [SKILL.md](../SKILL.md) throughout. The host searches, ins
 - Track queries, source opens, observed requests and retries separately. Snippets do not count as opened documents. For a hard request cap use a bounded method or leave the source unresolved.
 - For each consequential claim keep the question, version or date, state and timing, source and underlying origin, exact lines or media interval, observation and what could change the decision. Separate quotations from translations. Check quantities, signs and units against the original. Compare conflicting accounts side by side. Even a matching quote can describe the wrong patch or mode.
 - Track unresolved leads as they appear. A clip in a roundup may be decisive. A stored description can confirm a report. To confirm a silent movement, inspect the footage and record the interval and limitations.
-- When the answer seems stable and budget remains, try two different approaches without feeding them known URLs. Record empty searches and failures. Follow consequential leads within budget. Report remaining gaps, including unexplored media. A tool score cannot settle a claim.
+- When the answer seems stable and budget remains, try two approaches without supplying known URLs. Check which hits are new before following leads. With the CLI, [probe first](#saturation-probe). Record empty searches and failures. Report gaps, including unexplored media. A score cannot settle a claim.
 
 **If Python 3.12+ or private storage is unavailable**, keep the record in the host. Disclose material checks you could not perform. Skip the CLI steps below.
 
@@ -123,10 +123,12 @@ python -B -X utf8 scripts/imozuru/frontier.py issue TOPIC --id I1 --status satis
 
 ## Saturation probe
 
-Before adding the two fresh searches to history, supply a JSON array of actual hits with `route` and `url` fields. Never pad the sample.
+Put both searches' hits in a separate JSON array file with `route` and `url` per hit. Never pad the sample.
+Run `probe` **before** you fetch, import or record those hits in the topic (including `queries.jsonl` and `map.md`). Even failed fetches count as known.
 
 ```bash
 python -B -X utf8 scripts/imozuru/frontier.py probe TOPIC --input PROBE_FILE --json
 ```
 
-Check `stop_candidate` and `block_reasons`. The pinned tool needs two routes and at least eight distinct hit groups for a candidate. It allows at most two probes. Never exceed the user's limits to qualify.
+Check `stop_candidate` and `block_reasons`. Ignore the result if you logged the new hits first. Each probe records its hits, so never retry the same set as a fresh search.
+A candidate requires two routes and at least eight distinct hit groups. Respect the two-probe limit and the user's budget.
