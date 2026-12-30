@@ -6,7 +6,7 @@ Use this when the user wants a playable draft. Research the matchup first. Expla
 
 For a public build, scan all groups using only hero, revision, group and item positions, IDs, names and targets. Then inspect the relevant annotations, recipes and effect properties for the candidates. Keep full API responses out of the conversation.
 
-Write a private UTF-8 JSON file outside the skill. Use English catalog names for the hero and items. Use the player's language for display text. For example, this small purchase sequence has an optional upgrade.
+Write a private UTF-8 JSON file outside the skill. Use English catalog names for the hero and items. Use the player's language for display text. This format example shows one optional upgrade. Choose items for the actual matchup.
 
 ```json
 {

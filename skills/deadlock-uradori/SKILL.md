@@ -3,7 +3,7 @@ name: deadlock-uradori
 description: |
   Research Valve's Deadlock. Trace player claims to sources, test exceptions and propose tactics.
   Use for mechanics, counters, builds, movement, matches, patch changes and strategy.
-  Examples include “Does this still work?” and “What did other players miss?”
+  Examples include “How do I dodge Lash’s ult?” and “Whose perspective should I watch in this match?”
   Excludes software and database deadlocks.
 license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts use MIT (scripts/imozuru/LICENSE).
 ---
@@ -11,7 +11,6 @@ license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts us
 # deadlock-uradori
 
 Follow a player's clue to a decision. **Keep the player's exact conditions. Let evidence determine when to stop.**
-Read [theory.md](references/theory.md) only for the rationale and past trials.
 
 ## Choosing a gear
 
@@ -34,7 +33,7 @@ Keep temporary research outside the installation. Discard it afterward unless th
 Default to the current playable game. Infer mode, patch, timing and constraints. Investigate plausible alternatives when feasible.
 Ask only if research cannot resolve a detail that changes the recommendation.
 
-Test the premise. What would disprove it under conditions like *same wall*, *always* or *before impact*?
+Test the premise. If a shot and a stun coincide, how could you tell whether the shot, an item or another player caused the stun?
 For discovery, derive competing questions from anomalies, failed attempts and gaps in explanations.
 
 ### 1. Map the search

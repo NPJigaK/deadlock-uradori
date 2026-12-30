@@ -6,7 +6,7 @@
 [![SkillSpector scan](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml/badge.svg?branch=main)](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml?query=branch%3Amain)
 [![Latest Release](https://img.shields.io/github/v/release/NPJigaK/deadlock-uradori?label=Latest%20Release)](https://github.com/NPJigaK/deadlock-uradori/releases/latest)
 
-[ZIPをダウンロード](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip) · [探索方針の根拠](skills/deadlock-uradori/references/theory.md)
+[ZIPをダウンロード](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip)
 
 **Valve の Deadlock を調べるための Agent Skill です。** 何が使えるか、どんな場面で失敗するか、見過ごされている手はないか。最初に見つけた情報から原典や反例をたどり、試合中の判断を変える手がかりを探します。
 
@@ -18,12 +18,12 @@
 
 ## AIチャットで試す
 
-下の質問例をコピーして、**お好きなAIエージェント**で試せます。初心者向けと中級者向けは、リンクからも直接試せます。
+質問をコピーして、お好きなAIエージェントで試せます。最初の2問はリンクからも開けます。
 
-### 初心者向け例
+### ラッシュのウルトを避けたい
 
 ```text
-ラッシュにボコボコにされるんだけど対策をいくつか教えて。
+ラッシュのウルトで毎回投げられる。どう避ければいい？ 対策アイテムを1つ買うなら何がおすすめ？
 
 このスキルを使ってね。
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -31,10 +31,10 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-1] · [Claude][try-claude-1] · [Grok][try-grok-1]
 
-### 中級者向け例
+### スタンの原因を知りたい
 
 ```text
-ヴィンディクタにウルトを打たれて毎回スタンを喰らったんだけど何が起きた？
+ヴィンディクタのウルトを食らうたびにスタンした。技自体の効果なの？ アイテムや別の攻撃とどう見分ける？
 
 このスキルを使ってね。
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -42,12 +42,10 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
 
-### 上級者向け例（ローカル環境推奨）
+### 試合をどこから見返すか決めたい（ローカル環境推奨）
 
 ```text
-裂け目をフリーでGiveした回数によって、チームの勝率ってどれくらい変わるの？
-ファントム以上のマッチの統計を調べてほしい。
-負けてるチームは絶対に裂け目ファイトすべき？
+試合ID 145451153。両チームのソウル差が一番大きく動いたのは何分から何分？ 誰の視点で見返すといい？
 
 このスキルを使ってね。
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -80,15 +78,15 @@ npx skills add NPJigaK/deadlock-uradori
 ## 使い方
 
 1. 「`deadlock-uradori` を使って」と添え、好きな言語で質問します。特定のパッチ、モード、ヒーローが前提なら併記してください。指定がなければ、現在プレイできる内容を優先します。
-2. 発見を重視する場合は「通説を覆す反例を探して」「見落とされている相互作用から新しい戦術を考えて」などと依頼します。必要に応じて調査中に新しい問いを立て、映像を確認できる環境では実演も追います。確認できなかった点や未検証の考案は回答で区別します。
+2. 気になる答えが返ってきたら「そのアイテムを買う前に、立ち位置だけで避ける方法はある？」のように条件を変えて聞けます。映像を確認できる環境では実演も追い、確認できたことと仮説を分けて伝えます。
 
 Python がなくても、エージェントが公開情報を調べ、根拠を記録できます。**原文照合などの補助ツールには Python 3.12 以上が必要です。** 標準ライブラリで動作しますが、字幕やPDFの抽出には追加ツールが必要な場合があります。必要な imozuru のモジュールは同梱しています。別途の imozuru 導入、ゲームのアカウント、非公開リプレイは不要です。
 
-「Rat Kingで手榴弾の爆発範囲を広げて、旗の再使用を早くしたい。ゼロから組んでインポート用コードと購入費用を出して」と頼めます。公開ビルドを調整する場合は、ヒーロー名とビルド ID に「コンプレッサーだけ旗に付けて、ほかの付与先はそのまま」のように変更点を添えてください。Python が使える環境では[ゲーム用のビルド](skills/deadlock-uradori/references/build.md)を手元で生成し、保存前にゲーム内で付与先を確認できます。
+「ラットキングの手榴弾でまとめて敵を巻き込みたい。爆発範囲を広げるビルドを作って、買う順番とインポートコードも教えて」と頼めます。公開ビルドを調整するならヒーロー名とビルドIDを添えて「旗をもっと頻繁に使いたい。コンプレッサーだけ旗に付けて、ほかの付与先はそのまま」と指定できます。Python が使える環境では[ゲーム用のビルド](skills/deadlock-uradori/references/build.md)を手元で生成し、保存前にゲーム内で付与先を確認できます。
 
-公開ランク試合の ID とヒーロー名を添えて「20分以降、Gravesは誰を倒して、誰に倒された？ 純資産はどれだけ増えた？」と聞けます。[個人の試合記録](skills/deadlock-uradori/references/matches.md#one-heros-timeline)から時刻と相手を調べ、死亡明細と累計の数字が食い違う場合は両方を示します。
+上の試合 ID は、通常モードの公開ランク試合の一例です。同じ条件の別の試合 ID でも、記録から[見返す時間帯とヒーロー](skills/deadlock-uradori/references/matches.md#find-a-time-and-perspective-to-review)を絞れます。リプレイを再生できるかどうかは別途確認してください。
 
-誰の視点で見返すか迷ったら、試合 ID と「15〜20分で純資産が一番伸びたのは誰？ 中立クリープの撃破数もその人が最多？」のように聞いてください。連続する2つの記録時点の間で[12人の変化を比較](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval)できます。
+同じ試合で「15〜20分に中立クリープを一番多く倒した人が、純資産も一番増えてた？」と聞くと、[12人の変化を比較](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval)できます。「その間にビリーは誰を倒した？」と続けると、[個人の試合記録](skills/deadlock-uradori/references/matches.md#one-heros-timeline)から時刻と相手を調べ、死亡明細と累計が食い違う場合は両方を示します。
 
 ## 見落としの報告を歓迎します
 
@@ -102,9 +100,9 @@ Copyright © 2026 NPJigaK。Uradori 独自部分には [PolyForm Strict License 
 
 MaryCache による [imozuru の6モジュール](skills/deadlock-uradori/scripts/imozuru)は無改変で同梱し、元の [MIT ライセンス](skills/deadlock-uradori/scripts/imozuru/LICENSE)を維持しています。対象ファイルと取得した版は[出典一覧](skills/deadlock-uradori/UPSTREAM.md)に記載しています。本プロジェクトは Valve 非公式です。
 
-[try-chatgpt-1]: https://chatgpt.com/?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AB%E3%83%9C%E3%82%B3%E3%83%9C%E3%82%B3%E3%81%AB%E3%81%95%E3%82%8C%E3%82%8B%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E5%AF%BE%E7%AD%96%E3%82%92%E3%81%84%E3%81%8F%E3%81%A4%E3%81%8B%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
-[try-claude-1]: https://claude.ai/new?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AB%E3%83%9C%E3%82%B3%E3%83%9C%E3%82%B3%E3%81%AB%E3%81%95%E3%82%8C%E3%82%8B%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E5%AF%BE%E7%AD%96%E3%82%92%E3%81%84%E3%81%8F%E3%81%A4%E3%81%8B%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-1]: https://grok.com/?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AB%E3%83%9C%E3%82%B3%E3%83%9C%E3%82%B3%E3%81%AB%E3%81%95%E3%82%8C%E3%82%8B%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E5%AF%BE%E7%AD%96%E3%82%92%E3%81%84%E3%81%8F%E3%81%A4%E3%81%8B%E6%95%99%E3%81%88%E3%81%A6%E3%80%82%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-chatgpt-2]: https://chatgpt.com/?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AB%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E6%89%93%E3%81%9F%E3%82%8C%E3%81%A6%E6%AF%8E%E5%9B%9E%E3%82%B9%E3%82%BF%E3%83%B3%E3%82%92%E5%96%B0%E3%82%89%E3%81%A3%E3%81%9F%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E4%BD%95%E3%81%8C%E8%B5%B7%E3%81%8D%E3%81%9F%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
-[try-claude-2]: https://claude.ai/new?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AB%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E6%89%93%E3%81%9F%E3%82%8C%E3%81%A6%E6%AF%8E%E5%9B%9E%E3%82%B9%E3%82%BF%E3%83%B3%E3%82%92%E5%96%B0%E3%82%89%E3%81%A3%E3%81%9F%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E4%BD%95%E3%81%8C%E8%B5%B7%E3%81%8D%E3%81%9F%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-2]: https://grok.com/?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AB%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E6%89%93%E3%81%9F%E3%82%8C%E3%81%A6%E6%AF%8E%E5%9B%9E%E3%82%B9%E3%82%BF%E3%83%B3%E3%82%92%E5%96%B0%E3%82%89%E3%81%A3%E3%81%9F%E3%82%93%E3%81%A0%E3%81%91%E3%81%A9%E4%BD%95%E3%81%8C%E8%B5%B7%E3%81%8D%E3%81%9F%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-1]: https://chatgpt.com/?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%81%A7%E6%AF%8E%E5%9B%9E%E6%8A%95%E3%81%92%E3%82%89%E3%82%8C%E3%82%8B%E3%80%82%E3%81%A9%E3%81%86%E9%81%BF%E3%81%91%E3%82%8C%E3%81%B0%E3%81%84%E3%81%84%EF%BC%9F%20%E5%AF%BE%E7%AD%96%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%921%E3%81%A4%E8%B2%B7%E3%81%86%E3%81%AA%E3%82%89%E4%BD%95%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
+[try-claude-1]: https://claude.ai/new?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%81%A7%E6%AF%8E%E5%9B%9E%E6%8A%95%E3%81%92%E3%82%89%E3%82%8C%E3%82%8B%E3%80%82%E3%81%A9%E3%81%86%E9%81%BF%E3%81%91%E3%82%8C%E3%81%B0%E3%81%84%E3%81%84%EF%BC%9F%20%E5%AF%BE%E7%AD%96%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%921%E3%81%A4%E8%B2%B7%E3%81%86%E3%81%AA%E3%82%89%E4%BD%95%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-1]: https://grok.com/?q=%E3%83%A9%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%81%A7%E6%AF%8E%E5%9B%9E%E6%8A%95%E3%81%92%E3%82%89%E3%82%8C%E3%82%8B%E3%80%82%E3%81%A9%E3%81%86%E9%81%BF%E3%81%91%E3%82%8C%E3%81%B0%E3%81%84%E3%81%84%EF%BC%9F%20%E5%AF%BE%E7%AD%96%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%921%E3%81%A4%E8%B2%B7%E3%81%86%E3%81%AA%E3%82%89%E4%BD%95%E3%81%8C%E3%81%8A%E3%81%99%E3%81%99%E3%82%81%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-2]: https://chatgpt.com/?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E9%A3%9F%E3%82%89%E3%81%86%E3%81%9F%E3%81%B3%E3%81%AB%E3%82%B9%E3%82%BF%E3%83%B3%E3%81%97%E3%81%9F%E3%80%82%E6%8A%80%E8%87%AA%E4%BD%93%E3%81%AE%E5%8A%B9%E6%9E%9C%E3%81%AA%E3%81%AE%EF%BC%9F%20%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%84%E5%88%A5%E3%81%AE%E6%94%BB%E6%92%83%E3%81%A8%E3%81%A9%E3%81%86%E8%A6%8B%E5%88%86%E3%81%91%E3%82%8B%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
+[try-claude-2]: https://claude.ai/new?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E9%A3%9F%E3%82%89%E3%81%86%E3%81%9F%E3%81%B3%E3%81%AB%E3%82%B9%E3%82%BF%E3%83%B3%E3%81%97%E3%81%9F%E3%80%82%E6%8A%80%E8%87%AA%E4%BD%93%E3%81%AE%E5%8A%B9%E6%9E%9C%E3%81%AA%E3%81%AE%EF%BC%9F%20%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%84%E5%88%A5%E3%81%AE%E6%94%BB%E6%92%83%E3%81%A8%E3%81%A9%E3%81%86%E8%A6%8B%E5%88%86%E3%81%91%E3%82%8B%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-2]: https://grok.com/?q=%E3%83%B4%E3%82%A3%E3%83%B3%E3%83%87%E3%82%A3%E3%82%AF%E3%82%BF%E3%81%AE%E3%82%A6%E3%83%AB%E3%83%88%E3%82%92%E9%A3%9F%E3%82%89%E3%81%86%E3%81%9F%E3%81%B3%E3%81%AB%E3%82%B9%E3%82%BF%E3%83%B3%E3%81%97%E3%81%9F%E3%80%82%E6%8A%80%E8%87%AA%E4%BD%93%E3%81%AE%E5%8A%B9%E6%9E%9C%E3%81%AA%E3%81%AE%EF%BC%9F%20%E3%82%A2%E3%82%A4%E3%83%86%E3%83%A0%E3%82%84%E5%88%A5%E3%81%AE%E6%94%BB%E6%92%83%E3%81%A8%E3%81%A9%E3%81%86%E8%A6%8B%E5%88%86%E3%81%91%E3%82%8B%EF%BC%9F%0A%0A%E3%81%93%E3%81%AE%E3%82%B9%E3%82%AD%E3%83%AB%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%81%AD%E3%80%82%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip

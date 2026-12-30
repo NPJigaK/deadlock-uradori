@@ -6,7 +6,7 @@
 [![SkillSpector scan](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml/badge.svg?branch=main)](https://github.com/NPJigaK/deadlock-uradori/actions/workflows/skillspector.yml?query=branch%3Amain)
 [![Latest Release](https://img.shields.io/github/v/release/NPJigaK/deadlock-uradori?label=Latest%20Release)](https://github.com/NPJigaK/deadlock-uradori/releases/latest)
 
-[Download ZIP](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip) · [Why Uradori searches this way](skills/deadlock-uradori/references/theory.md)
+[Download ZIP](https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip)
 
 **An Agent Skill for Valve's Deadlock.** Ask what works, when it fails, or what players might have missed. Uradori follows a lead back to its source and looks for the observation that could change your next play.
 
@@ -18,12 +18,12 @@
 
 ## Try it in an AI chat
 
-Copy any prompt below into **your favorite AI agent**. You can also try the beginner and intermediate examples directly from the links.
+Copy a question into your AI agent. You can also open the first two prompts from the links below.
 
-### Beginner example
+### Dodge Lash’s ult
 
 ```text
-I keep getting wrecked by Lash. What are a few ways to counter him?
+Lash keeps throwing me with his ult. How do I dodge it? If I buy one item to counter it, what should I get?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -31,10 +31,10 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-1] · [Claude][try-claude-1] · [Grok][try-grok-1]
 
-### Intermediate example
+### Find out what stunned you
 
 ```text
-Every time Vindicta hit me with her ult, I got stunned. What was going on?
+I got stunned every time Vindicta hit me with her ult. Does the ult itself stun? How can I tell if it was an item or another attack?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -42,12 +42,10 @@ https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-ur
 
 [ChatGPT][try-chatgpt-2] · [Claude][try-claude-2] · [Grok][try-grok-2]
 
-### Advanced example (local environment recommended)
+### Pick a replay moment (local agent recommended)
 
 ```text
-How much does a team's win rate change depending on how many Rifts they give up uncontested?
-Can you check the stats for matches at Phantom rank and above?
-Should a team that's behind always fight for the Rift?
+In match 145451153, when did the soul gap between the teams change the most? Whose perspective should I watch?
 
 Please use this skill.
 https://github.com/NPJigaK/deadlock-uradori/releases/latest/download/deadlock-uradori.zip
@@ -80,15 +78,15 @@ You can also install Uradori in other AI agents that support Agent Skills. Follo
 ## Usage
 
 1. Ask the host to use `deadlock-uradori` in your preferred language. Mention the patch, mode or hero if it affects your decision. By default the skill investigates the currently playable game.
-2. For open research, ask for a counterexample, an overlooked interaction or an original testable strategy. The host can pursue new questions and inspect footage when its tools allow. Missing access and unverified ideas should remain visible in the answer.
+2. Try a follow-up such as “Before I can afford that item, can I dodge it just by changing where I stand?” When the host can inspect footage, it can check demonstrations and distinguish observations from possible explanations.
 
 The host can research public sources and track evidence without Python. **The optional evidence tools require Python 3.12 or later.** They use the standard library. Subtitle and PDF extraction may need additional tools. The skill includes the imozuru modules it uses. You do not need a separate imozuru installation, a game account or a private replay.
 
-To [create a build for import](skills/deadlock-uradori/references/build.md), try “Start from scratch with Rat King. Widen the grenade blast, shorten the banner cooldown and give me an import code and purchase costs.” To adapt a public build, include the hero, build ID and any specific change, such as “Move Compress Cooldown to the banner and keep the other targets.” A host with Python can generate the code locally. Review the suggested targets in Deadlock before saving.
+To [create a build for import](skills/deadlock-uradori/references/build.md), try “I want to catch more enemies in Rat King’s grenade blast. Build for a larger radius and give me a purchase order and import code.” To adapt a public build, include the hero and build ID. For example, “I want my banner up more often. Move only Compress Cooldown to the banner and keep the other targets.” A host with Python can generate the code locally. Review the targets in Deadlock before saving.
 
-For a public ranked match, give the match ID and hero name. Try “After 20 minutes, who did Graves kill, who killed her, and how much did her net worth change?” The [hero timeline](skills/deadlock-uradori/references/matches.md#one-heros-timeline) shows recorded times and flags differences between the death log and cumulative stats.
+The example uses a public ranked match in normal mode. You can use another match ID with the same settings to [find a time and hero to review](skills/deadlock-uradori/references/matches.md#find-a-time-and-perspective-to-review). Check replay availability separately.
 
-To choose a hero to watch, [compare all 12 heroes](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval) between consecutive samples. Try “From 15 to 20 minutes, who gained the most net worth? Did they also kill the most neutrals?”
+In the same match, ask “From 15 to 20 minutes, did the hero with the most neutral kills also gain the most net worth?” Uradori can [compare all 12 heroes](skills/deadlock-uradori/references/matches.md#compare-heroes-in-one-interval). Follow up with “Who did Billy kill in that stretch?” The [hero timeline](skills/deadlock-uradori/references/matches.md#one-heros-timeline) shows recorded times and opponents and flags differences between the death log and cumulative stats.
 
 ## Help investigate a missed lead
 
@@ -102,9 +100,9 @@ Copyright © 2026 NPJigaK. Original Uradori material is available under the [Pol
 
 The six unchanged [imozuru modules](skills/deadlock-uradori/scripts/imozuru) by MaryCache retain their [MIT license](skills/deadlock-uradori/scripts/imozuru/LICENSE). [Upstream details](skills/deadlock-uradori/UPSTREAM.md) identify the exact source revision and files. This independent project is unaffiliated with Valve.
 
-[try-chatgpt-1]: https://chatgpt.com/?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
-[try-claude-1]: https://claude.ai/new?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-1]: https://grok.com/?q=I%20keep%20getting%20wrecked%20by%20Lash.%20What%20are%20a%20few%20ways%20to%20counter%20him%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-chatgpt-2]: https://chatgpt.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
-[try-claude-2]: https://claude.ai/new?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
-[try-grok-2]: https://grok.com/?q=Every%20time%20Vindicta%20hit%20me%20with%20her%20ult%2C%20I%20got%20stunned.%20What%20was%20going%20on%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-1]: https://chatgpt.com/?q=Lash%20keeps%20throwing%20me%20with%20his%20ult.%20How%20do%20I%20dodge%20it%3F%20If%20I%20buy%20one%20item%20to%20counter%20it%2C%20what%20should%20I%20get%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
+[try-claude-1]: https://claude.ai/new?q=Lash%20keeps%20throwing%20me%20with%20his%20ult.%20How%20do%20I%20dodge%20it%3F%20If%20I%20buy%20one%20item%20to%20counter%20it%2C%20what%20should%20I%20get%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-1]: https://grok.com/?q=Lash%20keeps%20throwing%20me%20with%20his%20ult.%20How%20do%20I%20dodge%20it%3F%20If%20I%20buy%20one%20item%20to%20counter%20it%2C%20what%20should%20I%20get%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-chatgpt-2]: https://chatgpt.com/?q=I%20got%20stunned%20every%20time%20Vindicta%20hit%20me%20with%20her%20ult.%20Does%20the%20ult%20itself%20stun%3F%20How%20can%20I%20tell%20if%20it%20was%20an%20item%20or%20another%20attack%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip&disable_auto_send=1&temporary-chat=true
+[try-claude-2]: https://claude.ai/new?q=I%20got%20stunned%20every%20time%20Vindicta%20hit%20me%20with%20her%20ult.%20Does%20the%20ult%20itself%20stun%3F%20How%20can%20I%20tell%20if%20it%20was%20an%20item%20or%20another%20attack%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip
+[try-grok-2]: https://grok.com/?q=I%20got%20stunned%20every%20time%20Vindicta%20hit%20me%20with%20her%20ult.%20Does%20the%20ult%20itself%20stun%3F%20How%20can%20I%20tell%20if%20it%20was%20an%20item%20or%20another%20attack%3F%0A%0APlease%20use%20this%20skill.%0Ahttps%3A%2F%2Fgithub.com%2FNPJigaK%2Fdeadlock-uradori%2Freleases%2Flatest%2Fdownload%2Fdeadlock-uradori.zip

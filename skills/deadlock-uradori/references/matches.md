@@ -6,10 +6,11 @@ These headers cannot show who contested a rift, player ranks or the effect of gi
 Follow the [comparison checks](search-routes.md#4-fair-comparisons) before drawing conclusions.
 
 Use a location accessible only to you and the agent. Raw responses may contain player identifiers. If a Windows sandbox cannot write a private cache, use a host with private storage or consult the public source directly. Do not grant broader permissions.
+For a manual check of a public match, read `https://api.deadlock-api.com/v1/matches/ID/metadata?disable_steam=true` privately. Verify the match ID and cite the URL. Use public hero IDs unless you can cite a matching hero catalog. Never display player records or account IDs.
 
 ## Find one comeback example
 
-For a public example without an ID, choose and disclose a UTC start day. The sample is the 60 highest match IDs returned for **normal ranked games lasting at least 20 minutes**. Respect any narrower scope. An example cannot establish odds, cause, or replay availability.
+“Has a team won after trailing by at least five kills and at least 3,000 souls at 15 minutes?” Without an ID, choose and disclose a UTC start day. The sample is the 60 highest match IDs returned for **normal ranked games lasting at least 20 minutes**. Respect any narrower scope. An example cannot establish odds, cause, or replay availability.
 
 ```bash
 python -I -B -X utf8 scripts/match_discovery.py TOPIC 2026-01-01 --at 15:00 20:00 --kills-behind 5 --assets-behind 3000 --fetch
@@ -24,7 +25,7 @@ Replace the date and gaps. Filter on the first inclusive time (3:00–19:59), us
 
 ## Find a time and perspective to review
 
-For one public normal ranked match with no time specified, use:
+“When did the net worth gap change most? Whom should I watch?” Replace 123 with a public normal ranked match ID.
 
 ```bash
 python -I -B -X utf8 scripts/matches.py TOPIC 123 --swings --fetch
@@ -38,7 +39,7 @@ python -I -B -X utf8 scripts/matches.py TOPIC 123 --swings --fetch
 
 ## Compare heroes in one interval
 
-To find whose perspective to review in a public normal ranked match, compare the changes for all 12 heroes. Use two neighboring observations, such as 15:00 and 20:00. For a known hero's events, go straight to [their timeline](#one-heros-timeline).
+“Did the hero with the most neutral kills also gain the most net worth?” Compare all 12 heroes in a public normal ranked match. Use two neighboring observations, such as 15:00 and 20:00. For a known hero's events, go straight to [their timeline](#one-heros-timeline).
 
 ```bash
 python -I -B -X utf8 scripts/matches.py TOPIC 123 --interval 15:00 20:00 --fetch
