@@ -239,5 +239,136 @@ class CaptureTests(unittest.TestCase):
         self.assertFalse((self.folder / "request.jsonl").exists())
 
 
+class OrderTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory())) / "snapshot"
+        self.get = self.enterContext(patch.object(api, "get_json"))
+        # ab only = 1/3, ba only = 3/5, shared = 1/1. Rows are not in request order.
+        self.rows = [self.pair(5, 9, 1189, 957), self.pair(2, 4, 489, 657),
+                     self.pair(4, 6, 1000, 600), self.pair(1, 1, 300, 300)]
+
+    @staticmethod
+    def pair(wins, matches, a, b):
+        return [dict(ORDINARY, item_id=item, wins=wins, losses=matches - wins,
+                     matches=matches, avg_buy_time_s=seconds / matches)
+                for item, seconds in [(2, b), (1, a)]]
+
+    def capture(self, ids=("1", "2"), checks=()):
+        self.get.side_effect = [json.dumps(rows).encode() for rows in self.rows]
+        return stats.capture("order", self.folder, "84", *DATES, ids, checks)
+
+    def replay(self, ids=("1", "2")):
+        return stats.read_order(self.folder, "84", *DATES, ids, ())
+
+    def test_exclusive_rates_weighted_times_and_replay(self):
+        for rows in self.rows:
+            rows.append(dict(ORDINARY, item_id=3, wins=1, losses=0, matches=1, avg_buy_time_s=120))
+        result = self.capture()
+        self.assertEqual(self.get.call_count, 4)
+        for call, suffix in zip(self.get.call_args_list, (
+                "", "&item_order=1,2", "&item_order=2,1", "&item_order=1,2&item_order=2,1")):
+            self.assertEqual(call.args[0], ITEMS.removeprefix("https://api.deadlock-api.com") +
+                             "&bucket=no_bucket&corrupted_items=exclude&min_matches=1&include_item_ids=1,2" + suffix)
+        self.assertEqual(result["common_excluded"], 1)
+        self.assertEqual(result["both_items"], 9)
+        ab, ba = result["exclusive"]
+        self.assertEqual(ab, dict(first_id=1, matches=3, wins=1, win_rate="33.33%",
+                                  estimated_mean_mm_ss={1: "1:03", 2: "1:59"}))
+        self.assertEqual(ba["win_rate"], "60.00%")
+        self.assertEqual(ba["estimated_mean_mm_ss"], {1: "2:20", 2: "1:00"})
+        self.assertEqual(result["ba_minus_ab_pp"], "26.67")
+        self.get.reset_mock()
+        self.assertEqual(result, self.replay())
+        with self.assertRaises(ValueError):
+            self.replay(("2", "1"))
+        self.get.assert_not_called()
+
+    def test_unrelated_rebuy_can_outnumber_the_selected_pair(self):
+        rows = self.pair(0, 1, 1117, 1857)
+        rows.append(dict(ORDINARY, item_id=3, matches=2, wins=0, losses=2, avg_buy_time_s=1602))
+        body = json.dumps(rows)
+        self.assertEqual(stats.order_sample(body, [1, 2]), (0, 1, 1117, 1857))
+        with self.assertRaisesRegex(ValueError, "different samples"):
+            stats.order_sample(body, [1, 3])
+
+    def test_first_purchase_order_can_have_a_subsecond_mean_gap(self):
+        # One win with A at 50 and 70, B at 55 and 66. One loss with the IDs reversed.
+        # Each direction has two purchases per item but only one second between totals.
+        self.rows = [self.pair(2, 4, 241, 241), self.pair(2, 2, 120, 121),
+                     self.pair(0, 2, 121, 120), []]
+        result = self.capture()
+        self.assertEqual(result["ba_minus_ab_pp"], "-100.00")
+        self.assertEqual([g["matches"] for g in result["exclusive"]], [2, 2])
+        self.assertIn("purchase rows", result["interpretation"])
+
+    def test_rate_difference_at_a_half_tie(self):
+        a, b = (7, 68, 75, 150), (245, 2155, 4800, 2400)
+        for first, last, expected in [(a, b, "0.88"), (b, a, "-0.88")]:
+            if first == b:
+                first, last = (b[0], b[1], b[3], b[2]), (a[0], a[1], a[3], a[2])
+            total = tuple(x + y for x, y in zip(first, last))
+            result = stats.order_result([total, first, last, None], [1, 2], {})
+            self.assertEqual(result["ba_minus_ab_pp"], expected)
+
+    def test_reversed_ids_follow_the_item(self):
+        self.rows[1], self.rows[2] = self.rows[2], self.rows[1]
+        result = self.capture(("2", "1"))
+        self.assertEqual(result["ba_minus_ab_pp"], "-26.67")
+        self.assertEqual(result["exclusive"][0]["estimated_mean_mm_ss"][2], "1:00")
+
+    def test_empty_common_needs_exact_balance_and_half_up_rounding(self):
+        self.rows = [self.pair(2, 4, 239, 360), self.pair(1, 2, 119, 300),
+                     self.pair(1, 2, 120, 60), []]
+        result = self.capture()
+        self.assertTrue(result["common_response_empty"])
+        self.assertEqual(result["exclusive"][0]["estimated_mean_mm_ss"][1], "1:00")
+
+    def test_bad_inputs_before_network(self):
+        for args in [(("1",),), (("1", "1"),), (("1", "2", "3"),), (("1", "2"), [("1", "wins", "1", "wins")])]:
+            with self.assertRaises(ValueError):
+                self.capture(*args)
+        self.get.assert_not_called()
+
+    def test_contradiction_or_missing_data_is_not_a_zero(self):
+        for replacement in ([], self.rows[3][:1], self.rows[3] * 2, self.pair(0, 1, 300, 300),
+                            self.pair(1, 1, 301, 300), self.pair(1, 1, 300.3, 300.3),
+                            [dict(self.rows[3][0], matches=2, losses=1), self.rows[3][1]]):
+            with self.subTest(rows=replacement), self.assertRaises(ValueError):
+                self.rows[3] = replacement
+                self.folder = self.folder.with_name(self.folder.name + "x")
+                self.capture()
+
+    def test_bad_order_and_no_exclusive_matches(self):
+        for data in [((1, 1, 60, 80), (1, 1, 60, 80), (1, 1, 60, 80), (1, 1, 60, 80)),
+                     ((2, 2, 80, 80), (1, 1, 60, 20), (1, 1, 20, 60), None)]:
+            self.rows = [self.pair(*r) if r else [] for r in data]
+            self.folder = self.folder.with_name(self.folder.name + "x")
+            with self.assertRaises(ValueError):
+                self.capture()
+
+    def test_tampering_and_wrong_filter(self):
+        self.capture()
+        log = self.folder / "request.jsonl"
+        old = log.read_bytes()
+        for change in (old.replace(b"min_matches=1", b"min_matches=2"), old.splitlines()[0],
+                       old.replace(b"&item_order=2,1", b"")):
+            log.write_bytes(change)
+            with self.assertRaises(ValueError):
+                self.replay()
+        log.write_bytes(old)
+        (self.folder / "ba.json").write_bytes(b"[]")
+        with self.assertRaises(ValueError):
+            self.replay()
+
+    def test_second_request_failure_preserves_no_complete_record(self):
+        self.get.side_effect = [json.dumps(self.rows[0]).encode(), api.Failure("http_429")]
+        with self.assertRaisesRegex(ValueError, "http_429"):
+            stats.capture("order", self.folder, "84", *DATES, ("1", "2"), ())
+        self.assertEqual(self.get.call_count, 2)
+        self.assertFalse((self.folder / "request.jsonl").exists())
+        with self.assertRaises(OSError):
+            self.replay()
+
+
 if __name__ == "__main__":
     unittest.main()
