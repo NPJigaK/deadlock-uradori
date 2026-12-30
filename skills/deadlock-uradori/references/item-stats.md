@@ -2,7 +2,20 @@
 
 Use Python 3.12+ from the skill directory. Choose one public hero, whole UTC days, normal ranked and unranked games together, no rank filter or grouping. Resolve item IDs separately. Never drop other requested filters to fit this tool.
 
-## Fetch and check
+## Which item first?
+
+Only for two normal items bought in the same match, use a new private directory outside the skill. Supply hero ID, inclusive dates and two different item IDs. No `--check`.
+
+```bash
+python -I -B -X utf8 scripts/item_stats.py --fetch order DIR HERO START END A B
+python -I -B -X utf8 scripts/item_stats.py --order-record DIR HERO START END A B
+```
+
+Fetch makes four public GETs. Reuse the whole snapshot offline. Cite all four source links (`all`, `ab`, `ba`, `common`) with UTC. The API caches each query separately for an hour, so responses can reflect different updates. On error report the gap without retrying. For manual checks use [the API definition](https://api.deadlock-api.com/openapi.json). Require both IDs via `include_item_ids=A,B`, `min_matches=1`, normal items and identical filters for all four queries. Compare no order constraint, `item_order=A,B`, the reverse, and both parameters together. Order alone admits buyers missing one item.
+
+Report the two exclusive groups and the common count separately. For a gap copy `ba_minus_ab_pp` (B first minus A first, percentage points). Never subtract displayed rates. The tool checks wins, losses and match-weighted time totals before subtracting the common group from each direction. Only the common count appears in the summary. Check `common.json` for other fields. If the common response is empty, zero is inferred only from matching totals. Times are estimates. The data cannot establish individual ties, consecutive buys, causation or what to buy in every match. Do not apply these splits to single-item rates.
+
+## Fetch and check single-item metrics
 
 Choose a new private directory outside the skill under an existing parent. Use `--fetch wpa DIR` for experimental WPA (equal day weights, up to 62 days) or `--fetch stats DIR` for match counts, buyer win rates and buy times. Supply the hero ID, first and last UTC dates, then up to 100 item IDs.
 

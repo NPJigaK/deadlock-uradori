@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Read recorded item statistics or fetch and check one public Deadlock API response."""
+"""Fetch or replay public item statistics, WPA or a two-item order comparison."""
 
 import argparse
 from contextlib import suppress
@@ -207,15 +207,105 @@ def verify(body, log, hero, start, end, items, checks):
     return result
 
 
+def order_paths(hero, start, end, items, checks):
+    require(len(items) == 2 and not checks, "order requires two items and no --check")
+    selection("item-stats", items, checks)
+    params = profile("item-stats", identifier(hero), start, end)
+    params.update(bucket="no_bucket", corrupted_items="exclude", min_matches="1",
+                  include_item_ids=",".join(items))
+    path = "/v1/analytics/item-stats?" + "&".join(f"{k}={v}" for k, v in params.items())
+    forward = "&item_order=" + ",".join(items)
+    reverse = "&item_order=" + ",".join(reversed(items))
+    return {"all": path, "ab": path + forward, "ba": path + reverse,
+            "common": path + forward + reverse}
+
+
+def order_sample(body, ids):
+    data = parse(body)
+    if data == []:
+        return None
+    a, b = select(data, ids, None)
+    for row in (a, b):
+        measurements("item-stats", row)
+    require(all(a[key] == b[key] for key in ("matches", "wins", "losses")),
+            "different samples for the two items")
+    # Sum before rounding. API averages are doubles, event times are in seconds.
+    totals = []
+    for row in (a, b):
+        seconds = number(row, "avg_buy_time_s") * row["matches"]
+        whole = rounded(seconds, "1")
+        require(abs(seconds - whole) < Decimal("0.0001"), "cannot recover whole-second totals")
+        totals.append(int(whole))
+    return a["wins"], a["losses"], *totals
+
+
+def order_result(samples, ids, sources):
+    overall, ab, ba, common = samples
+    require(overall and ab and ba, "missing purchase order sample")
+    # An empty common response alone is not evidence of zero overlap.
+    shared = common or (0, 0, 0, 0)
+    require(all(x + y - c == n for n, x, y, c in zip(overall, ab, ba, shared)),
+            "inconsistent counts or buy times across queries")
+    if common:
+        require(common[2] == common[3], "ambiguous common purchase times")
+    groups = []
+    for first, row in enumerate((ab, ba)):
+        wins, losses, ta, tb = (x - c for x, c in zip(row, shared))
+        matches = wins + losses
+        require(min(wins, losses, ta, tb) >= 0 and matches > 0, "no comparable exclusive samples")
+        totals = (ta, tb)
+        require(totals[first] < totals[1 - first], "inconsistent purchase times")
+        times = {}
+        for item, total in zip(ids, totals):
+            m, s = divmod(int(rounded(Decimal(total) / matches, "1")), 60)
+            times[item] = f"{m}:{s:02d}"
+        groups.append({"first_id": ids[first], "matches": matches, "wins": wins,
+                       "win_rate": f"{rounded(Decimal(wins) * 100 / matches, '.01')}%",
+                       "estimated_mean_mm_ss": times})
+    a, b = groups
+    # Cross-multiply before rounding. Subtracting recurring decimals can lose a half tie.
+    num = b["wins"] * a["matches"] - a["wins"] * b["matches"]
+    den = a["matches"] * b["matches"]
+    hundredths = (20000 * abs(num) + den) // (2 * den)
+    delta = Decimal(-hundredths if num < 0 else hundredths).scaleb(-2)
+    return {"both_items": overall[0] + overall[1], "common_excluded": sum(shared[:2]),
+            "common_response_empty": common is None, "exclusive": groups,
+            "ba_minus_ab_pp": str(delta),
+            "interpretation": "Both groups exclude matches satisfying both order filters. Times estimated by match weighting. "
+                              "Selected buyers, not a causal effect or adjacent purchases.",
+            "sources": sources}
+
+
+def read_order(folder, hero, start, end, items, checks):
+    paths = order_paths(hero, start, end, items, checks)
+    lines = read(folder / "request.jsonl").splitlines()
+    require(len(lines) == len(paths), "incomplete order snapshot")
+    ids = list(map(int, items))
+    samples, sources = [], {}
+    for (name, path), line in zip(paths.items(), lines):
+        body = read(folder / (name + ".json"))
+        raw = body.encode("utf-8")
+        record = recorded(line, hashlib.sha256(raw).hexdigest(), len(raw))
+        require(set(record) == {"url", "utc", "sha256", "size"}, "unexpected order record")
+        require(record["url"] == BASE + path.removeprefix("/v1/analytics/"), "wrong order query")
+        samples.append(order_sample(body, ids))
+        sources[name] = {"url": record["url"], "utc": record["utc"]}
+    return order_result(samples, ids, sources)
+
+
+
 def capture(mode, folder, hero, start, end, items, checks):
-    require(mode in ("wpa", "stats"), "choose wpa or stats")
-    kind = "item-wpa-stats" if mode == "wpa" else "item-stats"
-    params = profile(kind, identifier(hero), start, end)
-    selection(kind, items, checks)
-    require(len(items) <= 100, "select at most 100 items")
-    if mode == "wpa":
-        params["item_ids"] = ",".join(items)
-    path = "/v1/analytics/" + kind + "?" + "&".join(f"{k}={v}" for k, v in params.items())
+    if mode == "order":
+        paths = order_paths(hero, start, end, items, checks)
+    else:
+        require(mode in ("wpa", "stats"), "choose wpa, stats or order")
+        kind = "item-wpa-stats" if mode == "wpa" else "item-stats"
+        params = profile(kind, identifier(hero), start, end)
+        selection(kind, items, checks)
+        require(len(items) <= 100, "select at most 100 items")
+        if mode == "wpa":
+            params["item_ids"] = ",".join(items)
+        paths = {"response": "/v1/analytics/" + kind + "?" + "&".join(f"{k}={v}" for k, v in params.items())}
     scripts = Path(__file__).resolve().parent
     require(not folder.is_symlink() and not folder.is_junction(), "choose a new directory")
     folder = folder.resolve()
@@ -231,30 +321,35 @@ def capture(mode, folder, hero, start, end, items, checks):
         folder.mkdir(mode=0o777 if sys.platform == "win32" else 0o700)
     except OSError:
         raise ValueError("choose a new directory under an existing, writable parent") from None
+    logs = []
     try:
-        try:
-            raw = api.get_json(path, MAX_BYTES)
-        except api.Failure as exc:
-            raise ValueError(str(exc)) from None
-        log = json.dumps({"url": "https://" + api.HOST + path, "utc": datetime.now(UTC).isoformat(),
-                          "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)})
-        body = raw.decode("utf-8")
-        require(isinstance(parse(body), list), "expected an array")
-        api.atomic_write_bytes(folder / "response.json", raw)
-        api.atomic_write_bytes(folder / "request.jsonl", (log + "\n").encode())
+        for name, path in paths.items():
+            try:
+                raw = api.get_json(path, MAX_BYTES)
+            except api.Failure as exc:
+                raise ValueError(str(exc)) from None
+            logs.append(json.dumps({"url": "https://" + api.HOST + path, "utc": datetime.now(UTC).isoformat(),
+                                    "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}))
+            body = raw.decode("utf-8")
+            require(isinstance(parse(body), list), "expected an array")
+            api.atomic_write_bytes(folder / (name + ".json"), raw)
+        api.atomic_write_bytes(folder / "request.jsonl", ("\n".join(logs) + "\n").encode())
     except BaseException:
         # A partial body without the record is never accepted. Do not delete files we do not own.
         with suppress(OSError):
             folder.rmdir()
         raise
-    return verify(body, log, hero, start, end, items, checks)
+    if mode == "order":
+        return read_order(folder, hero, start, end, items, checks)
+    return verify(body, logs[0], hero, start, end, items, checks)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--record", nargs=2, type=Path, metavar=("BODY", "LOG"), help="offline JSON and retrieval JSONL")
-    source.add_argument("--fetch", nargs=2, metavar=("KIND", "DIR"), help="one GET (wpa or stats), save to a new directory")
+    source.add_argument("--fetch", nargs=2, metavar=("KIND", "DIR"), help="new directory, wpa/stats (1 GET) or order (4 GETs)")
+    source.add_argument("--order-record", type=Path, metavar="DIR", help="offline order snapshot")
     parser.add_argument("hero", help="expected hero ID")
     parser.add_argument("start", help="first UTC day YYYY-MM-DD")
     parser.add_argument("end", help="last UTC day YYYY-MM-DD inclusive")
@@ -264,7 +359,9 @@ def main():
     args = parser.parse_args()
     try:
         query = args.hero, args.start, args.end, args.items, args.check
-        if args.fetch:
+        if args.order_record:
+            result = read_order(args.order_record, *query)
+        elif args.fetch:
             result = capture(args.fetch[0], Path(args.fetch[1]), *query)
         else:
             result = verify(read(args.record[0]), read(args.record[1]), *query)
@@ -273,7 +370,7 @@ def main():
         print(json.dumps({"error": error}), file=sys.stderr)
         return 2
     print(json.dumps(result))
-    return 1 if result["mismatches"] else 0
+    return 1 if result.get("mismatches") else 0
 
 
 if __name__ == "__main__":
