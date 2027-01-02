@@ -16,6 +16,20 @@
 > Since Uradori fetches match data and uses it to calculate statistics such as win rates, we recommend **an AI agent that runs on your computer**.
 > For more accurate answers, we also recommend **a long-context reasoning model**.
 
+## Benchmark
+
+We tested GPT-5.6 Luna in Codex (high reasoning effort) with and without Uradori, using an evaluation method inspired by SkillsBench.
+
+| Metric | Web search alone | Web search + Uradori |
+| --- | ---: | ---: |
+| **Share of cited pages Luna opened** | 60.0% | **98.6%** |
+| **Answers where Luna opened no cited pages** | 30% | **0%** |
+| Answers where Luna opened every cited page | 55.0% | 97.5% |
+| Correct answers | 97.5% | 100% |
+| Required facts supported by citations | 99.2% | 100% |
+| Answers with at least one unsupported claim | 20.0% | 12.5% |
+| Median response time | 38.9 s | 50.0 s |
+
 ## Try it in an AI chat
 
 Copy a question into your AI agent. You can also open the first two prompts from the links below.

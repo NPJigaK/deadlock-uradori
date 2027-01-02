@@ -12,6 +12,8 @@ license: PolyForm Strict 1.0.0 for Uradori (LICENSE). Bundled imozuru scripts us
 
 Follow a player's clue to a decision. **Keep the player's exact conditions. Let evidence determine when to stop.**
 
+**For a routine mechanics question, give one short answer per part, with its evidence. Stop there.** Space left in the reply is not a reason to add stats, side effects or extra tips.
+
 ## Choosing a gear
 
 | Gear | When to start here | What to read |
@@ -21,9 +23,13 @@ Follow a player's clue to a decision. **Keep the player's exact conditions. Let 
 
 Move to Gear 2 automatically if a premise fails, sources conflict, an important exception appears or a promising lead remains after finding an answer.
 
-## Working records
+## Evidence for both gears
 
-Track claims, origins, dates, builds, conditions, exact passages or timestamps and open leads.
+Privately list the decisions the player needs to make. Separate each situation and each phase of an effect. For each, save the exact passage, timestamp or data field. Track origins, dates, builds and open leads as relevant.
+
+**Check the specific interaction.** Open the detailed entry for the named ability or item and read its notes and exceptions. A general description alone can miss the case the player observed. If a rule applies to a class of targets, separately verify that the named target belongs to it. Save evidence for both, even if the classification seems obvious.
+
+**Cite only pages you successfully opened and read.** Save the exact public URL with the passage. If you have only a search preview or opening a result failed, open the URL directly or find another accessible source before citing it.
 Keep temporary research outside the installation. Discard it afterward unless the user requests retention.
 
 ## Gear 1 procedure
@@ -63,11 +69,16 @@ Distinguish incomplete searches from convergence. Request player tests only afte
 ### 4. Report the result
 
 Answer in the player's language. Lead with the best supported action, timing and failure condition. Tailor execution to their experience.
-Place direct links, dates or timestamps beside each claim.
+
+**Check the draft against its citations before sending.**
+
+1. **Cover every part.** State what happens, when and what to do. Cite the specific interaction, the rule and why the named case qualifies. Can the player verify all three from the links? One passage can cover several conditions. Fill gaps within budget. If a required fact remains unclear, explain how that affects the advice.
+2. **Remove extras.** Delete any clause the player can skip without changing the answer or the next action. Keep necessary exceptions. Give numbers only when asked or needed to act. Match the source's actor, trigger, upgrade and units. Never turn a qualitative effect into an exact value or a usual duration into a guaranteed limit.
+3. Copy the exact URLs you opened beside the claims. Preserve the path, trailing slash, encoding and query. Verify new links and anchors against the passage. Keep relevant dates and timestamps.
 
 Separate **verified observations**, **attributed reports** and **your hypotheses or forecasts**. Distinguish proven builds from original proposals.
 When sources conflict, give your best judgment, why it fits and what could reverse it.
-Keep routine answers short. Include valuable open leads.
+For open-ended research, include leads worth pursuing.
 
 ## Tools
 
